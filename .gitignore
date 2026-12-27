@@ -1,2 +1,3 @@
-go.sum
-physettings
+build/
+tests/bin/
+physettings-gtk

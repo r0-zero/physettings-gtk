@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+	<gresource prefix="/org/phyos/settings">
+		<file>style.css</file>
+		<file>style-vars.css</file>
+		<file>ardai-logo.svg</file>
+		<file>phyOS-logo.svg</file>
+	</gresource>
+	<gresource prefix="/org/phyos/settings/icons/scalable/actions">
+		<file alias="ps-bar-symbolic.svg">icons/ps-bar-symbolic.svg</file>
+		<file alias="ps-ardai-symbolic.svg">icons/ps-ardai-symbolic.svg</file>
+		<file alias="ps-about-symbolic.svg">icons/ps-about-symbolic.svg</file>
+		<file alias="ps-drag-symbolic.svg">icons/ps-drag-symbolic.svg</file>
+	</gresource>
+</gresources>

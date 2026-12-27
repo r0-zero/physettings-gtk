@@ -1,38 +1,59 @@
-PROG = physettings
-
-ifndef $(GOPATH)
-    GOPATH=$(shell go env GOPATH)
-    export GOPATH
-endif
-
-rwildcard=$(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
-
-SRC = $(call rwildcard,.,*.go)
-
+VERSION = 0.1.0
 PREFIX ?= /usr
+CC ?= cc
+CFLAGS ?= -O2 -g
+XCFLAGS = -std=c11 -D_GNU_SOURCE -Wall -Wextra -Wno-unused-parameter \
+	  -DPS_VERSION=\"$(VERSION)\"
+PKGS = gtk4 libadwaita-1
+INC = $(shell pkg-config --cflags $(PKGS)) -Isrc -Ibuild
+LIBS = $(shell pkg-config --libs $(PKGS)) $(LDFLAGS)
 
-GOCMD = go
+BIN = physettings-gtk
+OBJ = build/main.o build/window.o build/page_bar.o build/page_ardai.o build/page_about.o \
+      build/ardai.o build/bar.o build/ardai_status.o build/resources.o
+RES_XML = data/physettings-gtk.gresource.xml
+RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
 
-VERSION ?= 1.0.0
+# GTK-free parts, tested without a display
+TESTS = tests/bin/test_bar tests/bin/test_ardai_status
 
-build: $(SRC)
-	GOOS=linux GOARCH=amd64 ${GOCMD} build -o ${PROG} main.go
+all: $(BIN)
 
-deps: $(SRC)
-	${GOCMD} get github.com/gotk3/gotk3@latest
-	${GOCMD} get -u github.com/gotk3/gotk3@master
+$(BIN): $(OBJ)
+	$(CC) -o $@ $(OBJ) $(LIBS)
 
-clean:
-	rm -f ${PROG}
+build/resources.c: $(RES_XML) $(RES_DEPS)
+	@mkdir -p build
+	glib-compile-resources --sourcedir=data --generate-source --target=$@ $(RES_XML)
 
-all: deps build
+build/%.o: src/%.c src/*.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(XCFLAGS) $(INC) -c -o $@ $<
 
-install:
-	mkdir -p $(DESTDIR)$(PREFIX)/bin
-	cp -f ${PROG} $(DESTDIR)$(PREFIX)/bin
-	chmod 755 $(DESTDIR)$(PREFIX)/bin/${PROG}
+build/resources.o: build/resources.c
+	$(CC) $(CFLAGS) $(INC) -c -o $@ $<
+
+tests/bin/test_bar: tests/test_bar.c src/bar.c src/bar.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_bar.c src/bar.c
+
+tests/bin/test_ardai_status: tests/test_ardai_status.c src/ardai_status.c src/ardai_status.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_ardai_status.c src/ardai_status.c
+
+test: $(TESTS)
+	@for t in $(TESTS); do ./$$t || exit 1; done
+
+install: $(BIN)
+	install -Dm755 $(BIN) $(DESTDIR)$(PREFIX)/bin/$(BIN)
+	install -Dm644 data/org.phyos.settings.desktop \
+		$(DESTDIR)$(PREFIX)/share/applications/org.phyos.settings.desktop
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/${PROG}
+	rm -f $(DESTDIR)$(PREFIX)/bin/$(BIN)
+	rm -f $(DESTDIR)$(PREFIX)/share/applications/org.phyos.settings.desktop
 
-.PHONY: all build deps clean install uninstall
+clean:
+	rm -rf build tests/bin $(BIN)
+
+.PHONY: all test install uninstall clean

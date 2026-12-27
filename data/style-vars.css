@@ -1,0 +1,26 @@
+/* libadwaita 1.6 and later read these CSS variables instead of the named colors */
+:root {
+	--accent-bg-color: #1e90ff;
+	--accent-fg-color: #ffffff;
+	--accent-color: #4aa8ff;
+	--destructive-bg-color: #ff3b3b;
+	--destructive-fg-color: #ffffff;
+	--destructive-color: #ff5a5a;
+	--error-color: #ff5a5a;
+	--window-bg-color: #07090d;
+	--window-fg-color: #e8edf3;
+	--view-bg-color: #0b0e13;
+	--view-fg-color: #e8edf3;
+	--headerbar-bg-color: #07090d;
+	--headerbar-fg-color: #e8edf3;
+	--headerbar-backdrop-color: #07090d;
+	--sidebar-bg-color: #090c11;
+	--sidebar-fg-color: #e8edf3;
+	--sidebar-backdrop-color: #090c11;
+	--card-bg-color: #10141b;
+	--card-fg-color: #e8edf3;
+	--popover-bg-color: #10141b;
+	--popover-fg-color: #e8edf3;
+	--dialog-bg-color: #0b0e13;
+	--dialog-fg-color: #e8edf3;
+}
