@@ -28,7 +28,7 @@ turns red when it is not running.
 | `~/.config/phyos/dwmblocks/dwmblocks.cfg` | the bar's block list, rewritten on Apply |
 | `~/.config/phyos/dwmblocks/dwmblocks.cfg.bak` | the list as it was before the last Apply |
 | `~/.config/phyos/dwmblocks/statusbar/*.cfg` | one file per block, rewritten only when edited |
-| `~/.config/phyos/physettings-gtk.conf` | the app's own settings (live preview on or off) |
+| `~/.config/phyos/physettings/settings.conf` | the app's own settings (live preview on or off) |
 | `$XDG_RUNTIME_DIR/ardai.sock` | ardaid's socket, read only |
 
 `$XDG_CONFIG_HOME` is used instead of `~/.config` when it is set, the same way dwmblocks does.

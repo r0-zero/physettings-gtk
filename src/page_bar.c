@@ -108,10 +108,12 @@ bar_valid(struct page *pg)
 
 /* --- settings file -------------------------------------------------------- */
 
+/* All phyOS tools keep their settings under ~/.config/phyos/<app>. */
 static char *
 settings_path(void)
 {
-	return g_build_filename(g_get_user_config_dir(), "phyos", "physettings-gtk.conf", NULL);
+	return g_build_filename(g_get_user_config_dir(), "phyos", "physettings", "settings.conf",
+				NULL);
 }
 
 static gboolean
