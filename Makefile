@@ -9,13 +9,14 @@ INC = $(shell pkg-config --cflags $(PKGS)) -Isrc -Ibuild
 LIBS = $(shell pkg-config --libs $(PKGS)) $(LDFLAGS)
 
 BIN = physettings-gtk
-OBJ = build/main.o build/window.o build/page_bar.o build/page_ardai.o build/page_about.o \
-      build/ardai.o build/bar.o build/ardai_status.o build/resources.o
+OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_ardai.o \
+      build/page_about.o build/ardai.o build/bar.o build/keys.o build/ardai_status.o \
+      build/resources.o
 RES_XML = data/physettings-gtk.gresource.xml
 RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
 
 # GTK-free parts, tested without a display
-TESTS = tests/bin/test_bar tests/bin/test_ardai_status
+TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_ardai_status
 
 all: $(BIN)
 
@@ -36,6 +37,10 @@ build/resources.o: build/resources.c
 tests/bin/test_bar: tests/test_bar.c src/bar.c src/bar.h
 	@mkdir -p tests/bin
 	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_bar.c src/bar.c
+
+tests/bin/test_keys: tests/test_keys.c src/keys.c src/keys.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_keys.c src/keys.c
 
 tests/bin/test_ardai_status: tests/test_ardai_status.c src/ardai_status.c src/ardai_status.h
 	@mkdir -p tests/bin
