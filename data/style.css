@@ -252,3 +252,63 @@ button.pill.suggested-action {
 button.pill.suggested-action:hover {
 	box-shadow: 0 0 18px alpha(#1e90ff, 0.6);
 }
+
+/* --- shortcuts page ------------------------------------------------------ */
+
+.keycaps {
+	margin: 0 4px;
+}
+
+.keycap {
+	background-color: #161c26;
+	border: 1px solid #263142;
+	border-bottom-width: 2px;
+	border-radius: 6px;
+	padding: 1px 7px;
+	font-size: 9.5pt;
+	font-weight: 600;
+	color: #e8edf3;
+	transition: border-color 180ms ease-out, background-color 180ms ease-out;
+}
+
+.keycap.empty {
+	color: #5b6573;
+	border-style: dashed;
+}
+
+.keycaps.big .keycap {
+	font-size: 14pt;
+	padding: 6px 14px;
+	border-radius: 9px;
+	border-color: alpha(#1e90ff, 0.55);
+	box-shadow: 0 0 14px alpha(#1e90ff, 0.25);
+}
+
+row:hover .keycap,
+row:focus-within .keycap {
+	border-color: alpha(#1e90ff, 0.6);
+}
+
+.key-warning-text {
+	color: #ff5a5a;
+}
+
+row.key-warning .keycap {
+	border-color: alpha(#ff3b3b, 0.7);
+}
+
+.capture-body {
+	padding: 18px 24px 26px 24px;
+}
+
+.mod-toggles > button:checked {
+	background-color: #1e90ff;
+	color: #ffffff;
+}
+
+.build-output {
+	font-size: 9.5pt;
+	padding: 8px;
+	background-color: #07090d;
+	border-radius: 8px;
+}
