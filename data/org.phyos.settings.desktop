@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=phyOS Settings
+Comment=Status bar, ardai and desktop settings for phyOS
+Exec=physettings-gtk
+Icon=phyOS-logo
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;
+StartupNotify=true
