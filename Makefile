@@ -16,7 +16,8 @@ RES_XML = data/physettings-gtk.gresource.xml
 RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
 
 # GTK-free parts, tested without a display
-TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_picom tests/bin/test_ardai_status
+TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_picom tests/bin/test_ardai_status \
+	tests/bin/test_ardai_watch tests/bin/test_ardai_jobs
 
 all: $(BIN)
 
@@ -49,6 +50,18 @@ tests/bin/test_ardai_status: tests/test_ardai_status.c src/ardai_status.c src/ar
 tests/bin/test_picom: tests/test_picom.c src/picom.c src/picom.h
 	@mkdir -p tests/bin
 	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_picom.c src/picom.c
+
+tests/bin/test_ardai_watch: tests/test_ardai_watch.c src/ardai_watch.c src/ardai_watch.h \
+		src/conffile.c src/conffile.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_ardai_watch.c src/ardai_watch.c \
+		src/conffile.c
+
+tests/bin/test_ardai_jobs: tests/test_ardai_jobs.c src/ardai_jobs.c src/ardai_jobs.h \
+		src/conffile.c src/conffile.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_ardai_jobs.c src/ardai_jobs.c \
+		src/conffile.c
 
 test: $(TESTS)
 	@for t in $(TESTS); do ./$$t || exit 1; done
