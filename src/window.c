@@ -12,6 +12,7 @@
 #include "ardai.h"
 #include "page_about.h"
 #include "page_ardai.h"
+#include "page_automation.h"
 #include "page_bar.h"
 #include "page_keys.h"
 #include "page_picom.h"
@@ -30,6 +31,7 @@ static const struct page_def pages[] = {
 	{ "keys", "Shortcuts", "ps-keys-symbolic", page_keys_new },
 	{ "picom", "Compositor", "ps-picom-symbolic", page_picom_new },
 	{ "ardai", "ardai", "ps-ardai-symbolic", page_ardai_new },
+	{ "automation", "Automation", "ps-automation-symbolic", page_automation_new },
 	{ "about", "About", "ps-about-symbolic", page_about_new },
 };
 

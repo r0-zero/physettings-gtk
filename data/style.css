@@ -293,6 +293,11 @@ row:focus-within .keycap {
 	color: #ff5a5a;
 }
 
+/* Automation page: a job ardai skips says why in red */
+row.expander.job-problem row.header .subtitle {
+	color: #ff5a5a;
+}
+
 row.key-warning .keycap {
 	border-color: alpha(#ff3b3b, 0.7);
 }

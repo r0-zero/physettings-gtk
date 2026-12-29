@@ -10,8 +10,9 @@ LIBS = $(shell pkg-config --libs $(PKGS)) $(LDFLAGS)
 
 BIN = physettings-gtk
 OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_picom.o \
-      build/page_ardai.o build/page_about.o build/ardai.o build/bar.o build/keys.o build/picom.o \
-      build/ardai_status.o build/resources.o
+      build/page_ardai.o build/page_automation.o build/page_about.o build/ardai.o build/bar.o \
+      build/keys.o build/picom.o build/ardai_status.o build/ardai_watch.o build/ardai_jobs.o \
+      build/conffile.o build/resources.o
 RES_XML = data/physettings-gtk.gresource.xml
 RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
 
