@@ -9,14 +9,14 @@ INC = $(shell pkg-config --cflags $(PKGS)) -Isrc -Ibuild
 LIBS = $(shell pkg-config --libs $(PKGS)) $(LDFLAGS)
 
 BIN = physettings-gtk
-OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_ardai.o \
-      build/page_about.o build/ardai.o build/bar.o build/keys.o build/ardai_status.o \
-      build/resources.o
+OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_picom.o \
+      build/page_ardai.o build/page_about.o build/ardai.o build/bar.o build/keys.o build/picom.o \
+      build/ardai_status.o build/resources.o
 RES_XML = data/physettings-gtk.gresource.xml
 RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
 
 # GTK-free parts, tested without a display
-TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_ardai_status
+TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_picom tests/bin/test_ardai_status
 
 all: $(BIN)
 
@@ -45,6 +45,10 @@ tests/bin/test_keys: tests/test_keys.c src/keys.c src/keys.h
 tests/bin/test_ardai_status: tests/test_ardai_status.c src/ardai_status.c src/ardai_status.h
 	@mkdir -p tests/bin
 	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_ardai_status.c src/ardai_status.c
+
+tests/bin/test_picom: tests/test_picom.c src/picom.c src/picom.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_picom.c src/picom.c
 
 test: $(TESTS)
 	@for t in $(TESTS); do ./$$t || exit 1; done
