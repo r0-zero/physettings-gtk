@@ -13,6 +13,7 @@
 #include "page_about.h"
 #include "page_ardai.h"
 #include "page_bar.h"
+#include "page_picom.h"
 
 #define TRANSITION_MS 220
 
@@ -25,6 +26,7 @@ struct page_def {
 
 static const struct page_def pages[] = {
 	{ "bar", "Status bar", "ps-bar-symbolic", page_bar_new },
+	{ "picom", "Compositor", "ps-picom-symbolic", page_picom_new },
 	{ "ardai", "ardai", "ps-ardai-symbolic", page_ardai_new },
 	{ "about", "About", "ps-about-symbolic", page_about_new },
 };
