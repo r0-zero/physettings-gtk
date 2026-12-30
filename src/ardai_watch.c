@@ -1,10 +1,11 @@
 /*
  * ardai_watch — see ardai_watch.h.
  *
- * Every rule here follows ardaid's config.c and watch_conf.c on the ardai/service-watch
- * branch: a line is "key=value" after trimming, "#" starts a comment line, watch_unit takes
- * "NAME" or "NAME auto" (sscanf "%s %s", so anything after the flag is ignored), the last
- * valid watch_interval (at least 5) and watch_max_restarts (atoi at least 0) win.
+ * Every rule here follows ardaid's config.c and watch_conf.c (ardai master): a line is
+ * "key=value" after trimming, "#" starts a comment line, watch_unit takes "NAME" or
+ * "NAME auto" (sscanf "%s %s", so anything after the flag is ignored; a comment right after
+ * the name is read as the flag and the line is skipped), a repeated name is skipped, and the
+ * last valid watch_interval (at least 5) and watch_max_restarts (atoi at least 0) win.
  */
 #include "ardai_watch.h"
 
@@ -126,7 +127,14 @@ static void
 add_parsed(struct ardai_watch *w, const char *name, int auto_restart, int enabled, int line)
 {
 	struct ardai_watch_unit *u;
+	int i;
 
+	/* ardaid keeps one watcher per unit: a repeated name is skipped and left alone */
+	for (i = 0; i < w->n; i++)
+		if (!strcmp(w->units[i].name, name)) {
+			w->bad_lines += enabled;
+			return;
+		}
 	if (w->n >= ARDAI_WATCH_MAX) {
 		w->bad_lines++;
 		return;

@@ -67,6 +67,7 @@ main(void)
 
 		CHECK(ardai_job_run_reply("{\"type\":\"accepted\",\"req\":7}", msg, sizeof msg) == 0);
 		CHECK(ardai_job_run_reply("{\"type\":\"busy\"}", msg, sizeof msg) == 1);
+		CHECK(ardai_job_run_reply("{\"type\":\"ok\"}", msg, sizeof msg) == 0);
 		CHECK(ardai_job_run_reply("{\"type\":\"error\",\"msg\":\"there is no such job\"}",
 					  msg, sizeof msg) == 2);
 		CHECK(!strcmp(msg, "there is no such job"));

@@ -2,7 +2,7 @@
  * ardai_jobs — ardai's scheduled jobs in ~/.config/phyos/ardai/jobs.conf, for the Automation
  * page.
  *
- * ardaid (r0-zero/ardai, ardai/jobs branch) reads the file again whenever it changes, so
+ * ardaid (r0-zero/ardai master) reads the file again whenever it changes, so
  * nothing has to be restarted. Each INI section is a job:
  *
  *   [morning]
@@ -12,10 +12,12 @@
  *   model = nemotron      optional: a local_model= name from ardai.conf, opus, sonnet,
  *                         haiku or default; unset runs on the model ardai uses now
  *   prompt = One line, the question ardai asks itself.
- *   enabled = 0           optional, 0 turns the job off
+ *   run = maint           instead of prompt=: a built-in job ("maint" or "maint --clean")
+ *   enabled = 0           optional: 0/1, no/yes, false/true, off/on
  *
- * A job needs a prompt and exactly one of at= or every=, or ardaid skips it. Values are read
- * the way ardaid reads them: no comments after a value (ardaid would take them as part of it).
+ * A job needs a prompt or a run, and exactly one of at= or every=, or ardaid skips it; so it
+ * does a second job with the same name. Values are read the way ardaid reads them: a "#" or
+ * ";" after a space starts a comment, except in prompt=, which is taken whole.
  *
  * The file is the user's, so it is edited in place: lines of unchanged settings, comments and
  * blank lines stay as they are; a changed setting replaces its line, a new one goes after the
@@ -39,13 +41,14 @@ enum ardai_job_key {
 	ARDAI_JOB_DAYS,
 	ARDAI_JOB_MODEL,
 	ARDAI_JOB_PROMPT,
+	ARDAI_JOB_RUN,
 	ARDAI_JOB_ENABLED,
 	ARDAI_JOB_NKEYS
 };
 
 struct ardai_job {
 	char *name;
-	char *val[ARDAI_JOB_NKEYS];  /* trimmed value, NULL when the job does not set it */
+	char *val[ARDAI_JOB_NKEYS];  /* value without comment, NULL when the job does not set it */
 	/* as loaded; for a job added here every orig is NULL and header_line is -1 */
 	char *orig_name;
 	char *orig[ARDAI_JOB_NKEYS];
@@ -70,15 +73,19 @@ char *ardai_jobs_default_path(void);
 int ardai_job_valid_name(const char *name);
 /* "09:00, 13:30": fills minutes after midnight (at most 8); count, or -1 */
 int ardai_job_parse_at(const char *v, int *minutes);
-/* "15m", "2h", "1d", "90s", a bare number is minutes: seconds, or -1 */
+/* "15m", "2h", "1d", "90s", a bare number is minutes, at most a year: seconds, or -1 */
 long ardai_job_parse_every(const char *v);
 /* "mon-fri", "sat,sun", "daily", "*", "": day mask, or -1 */
 int ardai_job_parse_days(const char *v);
 /* the shortest way to write a mask: NULL for every day, else a static string */
 const char *ardai_job_days_text(int mask);
-/* what ardaid says about the job, or NULL when it runs it ("has no prompt", ...) */
+/* 1 / 0 for 1 true yes on / 0 false no off (any case), -1 for anything else */
+int ardai_job_parse_bool(const char *v);
+/* what ardaid says about the job alone, or NULL when it runs it ("has no prompt", ...) */
 const char *ardai_job_problem(const struct ardai_job *j);
-/* 1 when the job is on (enabled= unset or not 0) */
+/* the same for job i in the list, which also catches a name used by a job above it */
+const char *ardai_jobs_problem(const struct ardai_jobs *js, int i);
+/* 1 when the job is on (enabled= unset or a true value) */
 int ardai_job_enabled(const struct ardai_job *j);
 
 /* --- file ------------------------------------------------------------------- */

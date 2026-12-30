@@ -213,6 +213,22 @@ test_default_path(void)
 }
 
 static void
+test_repeated(void)
+{
+	struct ardai_watch w;
+	char *out;
+
+	/* ardaid skips the second picom line; the page leaves it alone too */
+	ardai_watch_parse(&w, "watch_unit=picom\nwatch_unit=picom.service auto\n");
+	CHECK(w.n == 1 && !w.units[0].auto_restart && w.bad_lines == 1);
+	ardai_watch_set_auto(&w, 0, 1);
+	out = ardai_watch_render(&w);
+	CHECK(!strcmp(out, "watch_unit=picom.service auto\nwatch_unit=picom.service auto\n"));
+	free(out);
+	ardai_watch_free(&w);
+}
+
+static void
 test_local_models(void)
 {
 	char names[4][64];
@@ -230,6 +246,7 @@ int
 main(void)
 {
 	test_local_models();
+	test_repeated();
 	test_names();
 	test_parse();
 	test_edit();

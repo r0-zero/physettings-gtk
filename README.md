@@ -31,14 +31,15 @@ The Go and GTK3 version that used to live here is in the history of `master`.
 - **ardai** shows whether ardaid is running, whether it is answering, and how many approvals are
   waiting. It asks ardaid over its socket with `{"op":"status"}`.
 - **Automation** turns ardai's service watchdog and scheduled jobs on and off and edits them
-  (both need ardai from the `ardai/service-watch` and `ardai/jobs` branches or later). The
+  (both are in ardai master since 71267e6). The
   watchdog part lists the user services ardai watches: each can be turned off (it stays in
   `ardai.conf` as a `# watch_unit=` comment), set to restart without asking, or removed, and
   **Add service** adds one; below are the check interval and the hourly limit of restarts
   without asking. Each job shows when it runs and when it runs next; open it to change its
   name, prompt, times (`09:00, 13:30`) or interval (`2h`), days and model, run it now, or
-  remove it. A job ardai would skip (no prompt, a bad time, both times and an interval) says
-  why in red. While ardaid runs, the page asks it every few seconds how the services and jobs
+  remove it. A built-in job (`run = maint`) shows as the maintenance report and keeps its
+  `run=` line. A job ardai would skip (no prompt, a bad time, both times and an interval, a
+  name used twice) says why in red. While ardaid runs, the page asks it every few seconds how the services and jobs
   are doing (`{"op":"units"}`, `{"op":"jobs"}`). Apply writes only the lines that changed;
   ardai reads `jobs.conf` again by itself, and Apply restarts ardai when the watchdog lines
   changed (not while it is answering or waiting for an approval: then the toast says so). If

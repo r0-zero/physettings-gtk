@@ -256,7 +256,8 @@ ardai_job_run_reply(const char *line, char *msg, size_t n)
 		msg[0] = '\0';
 	if (!t)
 		return -1;
-	if (!strncmp(t, "\"accepted\"", 10))
+	/* "ok" answers a built-in (run=) job, which starts on its own thread */
+	if (!strncmp(t, "\"accepted\"", 10) || !strncmp(t, "\"ok\"", 4))
 		return 0;
 	if (!strncmp(t, "\"busy\"", 6))
 		return 1;

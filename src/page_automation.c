@@ -335,15 +335,20 @@ schedule_text(const struct ardai_job *j)
 		g_string_append(s, " on weekends");
 	else if (mask > 0 && mask != ARDAI_JOB_ALL_DAYS)
 		g_string_append_printf(s, " on %s", ardai_job_days_text(mask));
-	if (j->val[ARDAI_JOB_MODEL])
+	if (j->val[ARDAI_JOB_RUN])
+		g_string_append(s, !strcmp(j->val[ARDAI_JOB_RUN], "maint --clean")
+					   ? " · maintenance report and cleanup"
+					   : " · maintenance report");
+	else if (j->val[ARDAI_JOB_MODEL])
 		g_string_append_printf(s, " · %s", j->val[ARDAI_JOB_MODEL]);
 	return g_string_free(s, FALSE);
 }
 
 static char *
-job_subtitle(struct page *pg, const struct ardai_job *j)
+job_subtitle(struct page *pg, int i)
 {
-	const char *problem = ardai_job_problem(j);
+	const struct ardai_job *j = &pg->jobs.jobs[i];
+	const char *problem = ardai_jobs_problem(&pg->jobs, i);
 	const struct ardai_job_state *st;
 	g_autofree char *sched = NULL, *when = NULL;
 
@@ -389,8 +394,8 @@ refresh_subtitles(struct page *pg)
 		if (k >= pg->jobs.n)
 			continue;
 		j = &pg->jobs.jobs[k];
-		problem = ardai_job_problem(j) != NULL;
-		sub = job_subtitle(pg, j);
+		problem = ardai_jobs_problem(&pg->jobs, k) != NULL;
+		sub = job_subtitle(pg, k);
 		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), j->name);
 		adw_expander_row_set_subtitle(ADW_EXPANDER_ROW(row), sub);
 		if (problem)
@@ -837,8 +842,20 @@ job_row_new(struct page *pg, int i)
 	g_signal_connect(name, "apply", G_CALLBACK(on_job_name), pg);
 	adw_expander_row_add_row(ADW_EXPANDER_ROW(row), name);
 
-	prompt = job_entry_new(pg, row, "Prompt", ARDAI_JOB_PROMPT, j->val[ARDAI_JOB_PROMPT]);
-	mark_entry(prompt, j->val[ARDAI_JOB_PROMPT] != NULL);
+	if (j->val[ARDAI_JOB_RUN]) {
+		/* a built-in job (run = maint) asks no question and ignores model= */
+		prompt = adw_action_row_new();
+		adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(prompt), FALSE);
+		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(prompt), "Built-in job");
+		adw_action_row_set_subtitle(ADW_ACTION_ROW(prompt),
+					    !strcmp(j->val[ARDAI_JOB_RUN], "maint --clean")
+						    ? "ardai's maintenance report, then asks to clean up"
+						    : "ardai's maintenance report");
+	} else {
+		prompt = job_entry_new(pg, row, "Prompt", ARDAI_JOB_PROMPT,
+				       j->val[ARDAI_JOB_PROMPT]);
+		mark_entry(prompt, j->val[ARDAI_JOB_PROMPT] != NULL);
+	}
 	adw_expander_row_add_row(ADW_EXPANDER_ROW(row), prompt);
 
 	gtk_string_list_append(kinds, "At set times");
@@ -869,7 +886,8 @@ job_row_new(struct page *pg, int i)
 	g_signal_connect(kind, "notify::selected", G_CALLBACK(on_job_kind), pg);
 
 	adw_expander_row_add_row(ADW_EXPANDER_ROW(row), days_row_new(pg, row, j));
-	adw_expander_row_add_row(ADW_EXPANDER_ROW(row), model_row_new(pg, row, j));
+	if (!j->val[ARDAI_JOB_RUN])
+		adw_expander_row_add_row(ADW_EXPANDER_ROW(row), model_row_new(pg, row, j));
 
 	run_row = adw_action_row_new();
 	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(run_row), "Run it now");

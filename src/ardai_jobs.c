@@ -1,10 +1,10 @@
 /*
  * ardai_jobs — see ardai_jobs.h.
  *
- * The value rules follow jobs_parse() in ardai's src/jobs.c (ardai/jobs branch): a line is
- * trimmed, "#" and ";" start comments, "[name]" starts a job, "key = value" sets something in
- * the job above it. A section with a bad name is dropped by ardaid; the page leaves its lines
- * alone and counts it in skipped.
+ * The value rules follow jobs_parse() in ardai's src/jobs.c (master): a line is trimmed, "#"
+ * and ";" start comment lines, "[name]" starts a job, "key = value" sets something in the job
+ * above it, and a "#" or ";" after a space ends every value but prompt=. A section with a bad
+ * name is dropped by ardaid; the page leaves its lines alone and counts it in skipped.
  */
 #include "ardai_jobs.h"
 
@@ -25,6 +25,7 @@ static const char *const key_names[ARDAI_JOB_NKEYS] = {
 	[ARDAI_JOB_DAYS] = "days",
 	[ARDAI_JOB_MODEL] = "model",
 	[ARDAI_JOB_PROMPT] = "prompt",
+	[ARDAI_JOB_RUN] = "run",
 	[ARDAI_JOB_ENABLED] = "enabled",
 };
 
@@ -105,7 +106,9 @@ ardai_job_parse_every(const char *v)
 	else
 		mul = -1;
 	free(copy);
-	return mul < 0 ? -1 : n * mul;
+	if (mul < 0 || n > 366L * 86400 / mul)
+		return -1; /* more than a year, like ardaid */
+	return n * mul;
 }
 
 static int
@@ -201,9 +204,21 @@ ardai_job_days_text(int mask)
 }
 
 int
+ardai_job_parse_bool(const char *v)
+{
+	if (!strcmp(v, "1") || !strcasecmp(v, "true") || !strcasecmp(v, "yes") ||
+	    !strcasecmp(v, "on"))
+		return 1;
+	if (!strcmp(v, "0") || !strcasecmp(v, "false") || !strcasecmp(v, "no") ||
+	    !strcasecmp(v, "off"))
+		return 0;
+	return -1;
+}
+
+int
 ardai_job_enabled(const struct ardai_job *j)
 {
-	return !j->val[ARDAI_JOB_ENABLED] || atoi(j->val[ARDAI_JOB_ENABLED]) != 0;
+	return !j->val[ARDAI_JOB_ENABLED] || ardai_job_parse_bool(j->val[ARDAI_JOB_ENABLED]) != 0;
 }
 
 const char *
@@ -211,6 +226,7 @@ ardai_job_problem(const struct ardai_job *j)
 {
 	const char *at = j->val[ARDAI_JOB_AT], *every = j->val[ARDAI_JOB_EVERY];
 	const char *days = j->val[ARDAI_JOB_DAYS], *prompt = j->val[ARDAI_JOB_PROMPT];
+	const char *run = j->val[ARDAI_JOB_RUN], *on = j->val[ARDAI_JOB_ENABLED];
 
 	if (!ardai_job_valid_name(j->name))
 		return "Its name can only have letters, digits, - and _";
@@ -220,12 +236,33 @@ ardai_job_problem(const struct ardai_job *j)
 		return "The interval must look like 30m, 2h or 1d, at least 5 minutes";
 	if (days && ardai_job_parse_days(days) < 0)
 		return "Days must look like mon-fri, sat,sun or daily";
-	if (!prompt || !*prompt)
+	if (run && strcmp(run, "maint") && strcmp(run, "maint --clean"))
+		return "run= can only be maint or maint --clean";
+	if (on && ardai_job_parse_bool(on) < 0)
+		return "enabled= must be 1 or 0";
+	if ((!prompt || !*prompt) && !run)
 		return "It has no prompt";
+	if (prompt && *prompt && run)
+		return "It has both a prompt and run=";
 	if (!at && !every)
 		return "It needs times or an interval";
 	if (at && every)
 		return "It has both times and an interval";
+	return NULL;
+}
+
+const char *
+ardai_jobs_problem(const struct ardai_jobs *js, int i)
+{
+	const char *p = ardai_job_problem(&js->jobs[i]);
+	int k;
+
+	if (p)
+		return p;
+	/* ardaid keeps the first of two jobs with one name */
+	for (k = 0; k < i; k++)
+		if (!strcmp(js->jobs[k].name, js->jobs[i].name))
+			return "A job above has the same name";
 	return NULL;
 }
 
@@ -311,13 +348,29 @@ scan_text(struct scan *s, const char *text)
 	free(starts);
 }
 
-/* the value of a key line, trimmed, malloc'd */
+/* "09:00   # morning" is "09:00": a # or ; at the start or after a space starts a comment */
+static void
+strip_comment(char *v)
+{
+	char *p;
+
+	for (p = v; *p; p++)
+		if ((*p == '#' || *p == ';') && (p == v || isspace((unsigned char)p[-1]))) {
+			*p = '\0';
+			break;
+		}
+}
+
+/* the value of a key line, trimmed and without its comment (but for prompt=), malloc'd */
 static char *
 line_value(const char *text, const struct line_info *li)
 {
 	char *copy = conffile_xstrndup(text + li->start, li->len), *v;
 
-	v = conffile_xstrdup(conffile_trim(strchr(copy, '=') + 1));
+	v = conffile_trim(strchr(copy, '=') + 1);
+	if (li->key != ARDAI_JOB_PROMPT)
+		strip_comment(v);
+	v = conffile_xstrdup(conffile_trim(v));
 	free(copy);
 	return v;
 }
@@ -517,9 +570,9 @@ ardai_jobs_set_enabled(struct ardai_jobs *js, int i, int on)
 	j = &js->jobs[i];
 	orig = j->orig[ARDAI_JOB_ENABLED];
 	/* going back to the loaded state leaves the line as it was */
-	if (on && (!orig || atoi(orig) != 0))
+	if (on && (!orig || ardai_job_parse_bool(orig) == 1))
 		ardai_jobs_set(js, i, ARDAI_JOB_ENABLED, orig);
-	else if (!on && orig && atoi(orig) == 0)
+	else if (!on && orig && ardai_job_parse_bool(orig) == 0)
 		ardai_jobs_set(js, i, ARDAI_JOB_ENABLED, orig);
 	else
 		ardai_jobs_set(js, i, ARDAI_JOB_ENABLED, on ? "1" : "0");
@@ -563,8 +616,9 @@ put_key(struct conffile_buf *b, int k, const char *v)
 static void
 put_new_keys(struct conffile_buf *b, const struct ardai_job *j)
 {
-	static const int order[] = { ARDAI_JOB_AT, ARDAI_JOB_EVERY, ARDAI_JOB_DAYS,
-				     ARDAI_JOB_MODEL, ARDAI_JOB_PROMPT, ARDAI_JOB_ENABLED };
+	static const int order[] = { ARDAI_JOB_AT,     ARDAI_JOB_EVERY,  ARDAI_JOB_DAYS,
+				     ARDAI_JOB_MODEL,  ARDAI_JOB_PROMPT, ARDAI_JOB_RUN,
+				     ARDAI_JOB_ENABLED };
 	size_t i;
 
 	for (i = 0; i < sizeof order / sizeof order[0]; i++)

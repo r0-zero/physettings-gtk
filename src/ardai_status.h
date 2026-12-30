@@ -46,8 +46,8 @@ int ardai_units_parse(const char *line, struct ardai_unit_state *out, int max);
 int ardai_jobs_state_parse(const char *line, struct ardai_job_state *out, int max);
 
 /*
- * the reply to {"op":"job_run"}: 0 for "accepted", 1 for "busy", 2 for "error" (with its
-  * "msg" copied into msg when there is one), -1 for anything else
+ * the reply to {"op":"job_run"}: 0 for "accepted" or "ok" (a run= job), 1 for "busy",
+ * 2 for "error" (with its "msg" copied into msg when there is one), -1 for anything else
  */
 int ardai_job_run_reply(const char *line, char *msg, size_t n);
 

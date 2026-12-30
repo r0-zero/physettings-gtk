@@ -54,13 +54,18 @@ test_rules(void)
 	CHECK(ardai_job_parse_at("09:00, 13:30", m) == 2 && m[0] == 540 && m[1] == 810);
 	CHECK(ardai_job_parse_at("9:5", m) == 1 && m[0] == 545);
 	CHECK(ardai_job_parse_at("24:00", m) == -1);
-	CHECK(ardai_job_parse_at("09:00 # comment", m) == -1);
+	CHECK(ardai_job_parse_at("09:00 # comment", m) == -1); /* the caller strips comments */
+	CHECK(ardai_job_parse_at("9:00 10:00", m) == 2);
 	CHECK(ardai_job_parse_at("", m) == -1);
 	CHECK(ardai_job_parse_at("1:00,2:00,3:00,4:00,5:00,6:00,7:00,8:00,9:00", NULL) == -1);
 	CHECK(ardai_job_parse_every("2h") == 7200);
 	CHECK(ardai_job_parse_every("15") == 900);
 	CHECK(ardai_job_parse_every("1d") == 86400);
-	CHECK(ardai_job_parse_every("2h # c") == -1);
+	CHECK(ardai_job_parse_every("2h # c") == -1); /* the caller strips comments */
+	CHECK(ardai_job_parse_every("366d") == 366L * 86400);
+	CHECK(ardai_job_parse_every("367d") == -1);
+	CHECK(ardai_job_parse_bool("Yes") == 1 && ardai_job_parse_bool("off") == 0);
+	CHECK(ardai_job_parse_bool("2") == -1);
 	CHECK(ardai_job_parse_every("x") == -1);
 	CHECK(ardai_job_parse_days("") == ARDAI_JOB_ALL_DAYS);
 	CHECK(ardai_job_parse_days("daily") == ARDAI_JOB_ALL_DAYS);
@@ -119,7 +124,53 @@ test_problems(void)
 	CHECK(!strcmp(ardai_job_problem(&js.jobs[1]), "It needs times or an interval"));
 	CHECK(!strcmp(ardai_job_problem(&js.jobs[2]), "It has both times and an interval"));
 	CHECK(strstr(ardai_job_problem(&js.jobs[3]), "at least 5 minutes") != NULL);
-	CHECK(strstr(ardai_job_problem(&js.jobs[4]), "Times must") != NULL);
+	/* ardaid takes "# c" as a comment: the job is fine */
+	CHECK(ardai_job_problem(&js.jobs[4]) == NULL);
+	CHECK(!strcmp(js.jobs[4].val[ARDAI_JOB_AT], "09:00"));
+	ardai_jobs_free(&js);
+}
+
+static void
+test_master_rules(void)
+{
+	struct ardai_jobs js;
+	char *out;
+
+	ardai_jobs_parse(&js, "[a]\n"
+			      "at = 09:00, 13:30   # morning and lunch\n"
+			      "days = mon-fri ; weekdays\n"
+			      "prompt = Is / over 90% full? # keep this\n"
+			      "enabled = yes\n"
+			      "[bakim]\n"
+			      "every = 7d\n"
+			      "run = maint --clean\n"
+			      "[a]\n"
+			      "at = 10:00\n"
+			      "prompt = second a\n"
+			      "[c]\n"
+			      "at = 10:00\n"
+			      "run = maint\n"
+			      "prompt = both\n"
+			      "enabled = maybe\n");
+	CHECK(js.n == 4);
+	CHECK(!strcmp(js.jobs[0].val[ARDAI_JOB_AT], "09:00, 13:30"));
+	CHECK(!strcmp(js.jobs[0].val[ARDAI_JOB_DAYS], "mon-fri"));
+	CHECK(!strcmp(js.jobs[0].val[ARDAI_JOB_PROMPT], "Is / over 90% full? # keep this"));
+	CHECK(ardai_job_enabled(&js.jobs[0]) && ardai_jobs_problem(&js, 0) == NULL);
+	CHECK(ardai_jobs_problem(&js, 1) == NULL);
+	CHECK(!strcmp(ardai_jobs_problem(&js, 2), "A job above has the same name"));
+	CHECK(!strcmp(ardai_jobs_problem(&js, 3), "enabled= must be 1 or 0"));
+	ardai_jobs_set(&js, 3, ARDAI_JOB_ENABLED, NULL);
+	CHECK(!strcmp(ardai_jobs_problem(&js, 3), "It has both a prompt and run="));
+
+	/* an unchanged line keeps its comment; turning a "yes" job off writes enabled = 0 */
+	ardai_jobs_set_enabled(&js, 0, 0);
+	out = ardai_jobs_render(&js);
+	CHECK(strstr(out, "at = 09:00, 13:30   # morning and lunch\n") != NULL);
+	CHECK(strstr(out, "enabled = 0\n") != NULL && !strstr(out, "enabled = yes"));
+	free(out);
+	ardai_jobs_set_enabled(&js, 0, 1);
+	CHECK(!strcmp(js.jobs[0].val[ARDAI_JOB_ENABLED], "yes")); /* on again: as loaded */
 	ardai_jobs_free(&js);
 }
 
@@ -243,6 +294,7 @@ main(void)
 	test_rules();
 	test_parse();
 	test_problems();
+	test_master_rules();
 	test_edit();
 	test_save();
 	if (failures) {
