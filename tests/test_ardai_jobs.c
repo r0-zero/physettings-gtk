@@ -73,6 +73,13 @@ test_rules(void)
 	CHECK(!strcmp(ardai_job_days_text(0x3e), "mon-fri"));
 	CHECK(!strcmp(ardai_job_days_text(0x41), "sat,sun"));
 	CHECK(!strcmp(ardai_job_days_text(0x2a), "mon,wed,fri"));
+	CHECK(!strcmp(ardai_job_days_text(0x3f), "sun-fri"));
+	CHECK(!strcmp(ardai_job_days_text(0x63), "fri-mon"));
+	CHECK(!strcmp(ardai_job_days_text(0x0e), "mon-wed"));
+	CHECK(!strcmp(ardai_job_days_text(0x02), "mon"));
+	CHECK(!strcmp(ardai_job_days_text(0x2e), "mon,tue,wed,fri"));
+	for (int m = 1; m < ARDAI_JOB_ALL_DAYS; m++)
+		CHECK(ardai_job_parse_days(ardai_job_days_text(m)) == m);
 	CHECK(ardai_job_valid_name("morning_2-b"));
 	CHECK(!ardai_job_valid_name("a b"));
 	CHECK(!ardai_job_valid_name(""));

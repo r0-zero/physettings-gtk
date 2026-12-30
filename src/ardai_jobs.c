@@ -170,11 +170,26 @@ ardai_job_days_text(int mask)
 	size_t k = 0;
 	int i, d;
 
+	int count = 0, start = -1, run = 0;
+
 	mask &= ARDAI_JOB_ALL_DAYS;
 	if (mask == ARDAI_JOB_ALL_DAYS || mask == 0)
 		return NULL;
-	if (mask == 0x3e)
-		return "mon-fri";
+	/* three or more days in a row, also across the weekend, as a range: "sun-fri" */
+	for (d = 0; d < 7; d++) {
+		count += (mask >> d) & 1;
+		if (((mask >> d) & 1) && !((mask >> ((d + 6) % 7)) & 1))
+			start = d;
+	}
+	if (count >= 3 && start >= 0) {
+		for (d = start; (mask >> (d % 7)) & 1 && run < 7; d++)
+			run++;
+		if (run == count) {
+			snprintf(buf, sizeof buf, "%s-%s", names[start],
+				 names[(start + run - 1) % 7]);
+			return buf;
+		}
+	}
 	buf[0] = '\0';
 	for (i = 1; i <= 7; i++) { /* Monday first, like ardai's listing */
 		d = i % 7;

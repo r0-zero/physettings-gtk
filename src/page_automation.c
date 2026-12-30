@@ -934,18 +934,14 @@ rebuild(struct page *pg, int expand_unit, int expand_job)
 
 	gtk_widget_set_visible(pg->watch_bad, pg->watch.bad_lines > 0);
 	if (pg->watch.bad_lines > 0) {
-		bad_watch = g_strdup_printf("%d watch line%s in ardai.conf that ardai skips %s "
-					    "left as %s",
-					    pg->watch.bad_lines, pg->watch.bad_lines == 1 ? "" : "s",
-					    pg->watch.bad_lines == 1 ? "is" : "are",
-					    pg->watch.bad_lines == 1 ? "it is" : "they are");
+		bad_watch = g_strdup_printf("ardai skips %d watch line%s in ardai.conf",
+					    pg->watch.bad_lines, pg->watch.bad_lines == 1 ? "" : "s");
 		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->watch_bad), bad_watch);
 	}
 	gtk_widget_set_visible(pg->jobs_bad, pg->jobs.skipped > 0);
 	if (pg->jobs.skipped > 0) {
-		bad_jobs = g_strdup_printf("%d section%s in jobs.conf ardai skips, left as %s",
-					   pg->jobs.skipped, pg->jobs.skipped == 1 ? "" : "s",
-					   pg->jobs.skipped == 1 ? "it is" : "they are");
+		bad_jobs = g_strdup_printf("ardai skips %d section%s in jobs.conf with a bad name",
+					   pg->jobs.skipped, pg->jobs.skipped == 1 ? "" : "s");
 		adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->jobs_bad), bad_jobs);
 	}
 	pg->syncing = FALSE;
@@ -1417,7 +1413,7 @@ page_automation_new(void)
 		add_button_new("Add service", G_CALLBACK(on_add_unit), pg));
 	pg->watch_empty = notice_row_new("No services watched", "The watchdog runs once one is on",
 					 "dialog-information-symbolic");
-	pg->watch_bad = notice_row_new("", "ardai.conf has them; edit them there",
+	pg->watch_bad = notice_row_new("", "You can fix this by hand in ardai.conf",
 				       "dialog-warning-symbolic");
 	ADD(pg->watch_group, pg->watch_empty);
 	ADD(pg->watch_group, pg->watch_bad);
@@ -1443,7 +1439,7 @@ page_automation_new(void)
 	adw_preferences_group_set_header_suffix(ADW_PREFERENCES_GROUP(pg->jobs_group),
 						add_button_new("Add job", G_CALLBACK(on_add_job), pg));
 	pg->jobs_empty = notice_row_new("No jobs yet", NULL, "dialog-information-symbolic");
-	pg->jobs_bad = notice_row_new("", "jobs.conf has them; edit them there",
+	pg->jobs_bad = notice_row_new("", "You can fix this by hand in jobs.conf",
 				      "dialog-warning-symbolic");
 	ADD(pg->jobs_group, pg->jobs_empty);
 	ADD(pg->jobs_group, pg->jobs_bad);
