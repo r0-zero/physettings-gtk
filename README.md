@@ -40,6 +40,20 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   style (the `style-N` themes of that layout) and whether it asks before shutting down or
   restarting are the `POWERMENU_*` lines in `phyos.conf`, which `pOS-powermenu` reads each time
   it opens. Everything here takes effect at once, so this page has no Apply.
+- **Fonts** picks the default sans-serif, serif, monospace and emoji fonts. Each row lists the
+  installed fonts that fit (fontconfig's list), each drawn in its own face, with search; a
+  preview at the top shows sample text in the fonts picked before anything is saved, and each
+  row says which font apps get now. Monospace lists the fonts fontconfig marks fixed-width plus
+  those whose name says so (Mono, Code, Nerd Font...), because most Nerd Fonts carry no mark.
+  **Apply** writes physettings' own fontconfig file, `~/.config/fontconfig/conf.d/50-physettings-fonts.conf`,
+  with one strong alias per font picked; fontconfig reads it before `/etc/fonts/local.conf`, so
+  it wins over phyOS-fonts' defaults, and `/etc` is never changed. Picking **System default**
+  for all four removes the file. With **Follow the sans-serif font** on, Apply also sets
+  `gtk-font-name=Sans, SIZE` in GTK 3's and GTK 4's `settings.ini` (only that line; the old
+  file is kept as `settings.ini.bak`), so GTK apps use the sans-serif font at the size chosen.
+  It starts off when `gtk-font-name` names another font, so that font stays until you turn it
+  on. Apps opened after Apply use the new fonts; this window switches at once. No font cache
+  needs rebuilding, since only the configuration changes.
 - **Boot splash** picks the plymouth theme phyOS shows while it boots and while it asks for the
   disk password. Each theme in `/usr/share/plymouth/themes` is listed with a sketch of how it
   looks, drawn from its own images (a preview image when it ships one, otherwise its background
@@ -89,6 +103,8 @@ turns red when it is not running.
 | `~/.config/rofi/colors.rasi` | rofi's color scheme, a link into `$pOS_CONFIG_DIR/rofi/colors`; a plain file there is kept as `colors.rasi.bak` |
 | `~/.config/phyos/phyos.conf` | only `POWERMENU_TYPE`, `POWERMENU_STYLE` and `POWERMENU_CONFIRM` are changed, in place; other lines and comments stay |
 | `~/.config/phyos/phyos.conf.bak` | phyos.conf as it was before the last change |
+| `~/.config/fontconfig/conf.d/50-physettings-fonts.conf` | the default fonts picked on the Fonts page, rewritten on Apply, removed when all are System default |
+| `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini` | only `gtk-font-name` in `[Settings]`, set on Apply when GTK apps follow sans-serif; the old file is kept as `settings.ini.bak` |
 | `$pOS_CONFIG_DIR/rofi` | read only: the color schemes and power menu themes (`/usr/share/phyos/config` when unset) |
 | `/etc/plymouth/plymouthd.conf` | `Theme=` in `[Daemon]`, read here and set as root through `plymouth-set-default-theme` on Apply (`/usr/share/plymouth/plymouthd.defaults` when it sets none) |
 | `/usr/share/plymouth/themes` | read only: the installed plymouth themes and their images |
@@ -106,16 +122,17 @@ If the bar files or the keys change while the app is open (for example from `pOS
 
 ## Build
 
-Needs gtk4 and libadwaita 1.5 or newer.
+Needs gtk4, libadwaita 1.5 or newer, and fontconfig.
 
 ```sh
 make
 make test          # GTK-free tests for the bar files, the keys file, picom.conf, phyos.conf and
                    # the theme links, plymouth's themes and boot checks, ardai's watchdog
-                   # lines and jobs.conf, and ardaid's replies
+                   # lines and jobs.conf, ardaid's replies, and the fonts file and
+                   # settings.ini
 ./physettings-gtk
 ./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance,
-                                # plymouth, ardai, automation or about
+                                # fonts, plymouth, ardai, automation or about
 make install       # PREFIX=/usr by default
 ```
 
@@ -138,6 +155,8 @@ C11, K&R, tabs, 100 columns.
 | `src/picom.c` | finds and edits settings in picom.conf in place, no GTK |
 | `src/page_appearance.c` | appearance page: wallpaper thumbnails, rofi colors, power menu |
 | `src/appearance.c` | phyos.conf edits, theme lists, the rofi and wallpaper links, no GTK |
+| `src/page_fonts.c` | fonts page: font lists, preview, fc-match lookups |
+| `src/fonts.c` | physettings' fontconfig file and `gtk-font-name` in settings.ini, no GTK |
 | `src/page_plymouth.c` | boot splash page: theme list, previews, the root Apply and Rebuild |
 | `src/plymouth.c` | plymouth themes, plymouthd.conf, mkinitcpio HOOKS and the boot checks, no GTK |
 | `src/page_ardai.c`, `src/ardai.c` | ardai page and the socket watcher shared with the header |

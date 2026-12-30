@@ -103,8 +103,8 @@ main(int argc, char **argv)
 	app = adw_application_new(APP_ID, G_APPLICATION_HANDLES_COMMAND_LINE);
 	g_application_add_main_option(G_APPLICATION(app), "page", 'p', G_OPTION_FLAG_NONE,
 				      G_OPTION_ARG_STRING,
-				      "Page to open: bar, keys, picom, appearance, plymouth, ardai, "
-				      "automation or about",
+				      "Page to open: bar, keys, picom, appearance, fonts, plymouth, "
+				      "ardai, automation or about",
 				      "PAGE");
 	g_action_map_add_action_entries(G_ACTION_MAP(app), actions, G_N_ELEMENTS(actions),
 					app);

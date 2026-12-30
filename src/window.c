@@ -15,6 +15,7 @@
 #include "page_ardai.h"
 #include "page_automation.h"
 #include "page_bar.h"
+#include "page_fonts.h"
 #include "page_keys.h"
 #include "page_picom.h"
 #include "page_plymouth.h"
@@ -33,6 +34,7 @@ static const struct page_def pages[] = {
 	{ "keys", "Shortcuts", "ps-keys-symbolic", page_keys_new },
 	{ "picom", "Compositor", "ps-picom-symbolic", page_picom_new },
 	{ "appearance", "Appearance", "ps-appearance-symbolic", page_appearance_new },
+	{ "fonts", "Fonts", "ps-fonts-symbolic", page_fonts_new },
 	{ "plymouth", "Boot splash", "ps-plymouth-symbolic", page_plymouth_new },
 	{ "ardai", "ardai", "ps-ardai-symbolic", page_ardai_new },
 	{ "automation", "Automation", "ps-automation-symbolic", page_automation_new },

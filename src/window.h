@@ -10,8 +10,8 @@
 GtkWidget *ps_window_new(AdwApplication *app);
 
 /*
- * shows the page with this id ("bar", "keys", "picom", "appearance", "plymouth", "ardai",
- * "automation", "about"); unknown ids are ignored
+ * shows the page with this id ("bar", "keys", "picom", "appearance", "fonts", "plymouth",
+ * "ardai", "automation", "about"); unknown ids are ignored
  */
 void ps_window_show_page(GtkWidget *win, const char *id);
 

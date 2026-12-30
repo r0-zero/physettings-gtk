@@ -403,3 +403,17 @@ row.key-warning .keycap {
 	border-radius: 8px;
 	background-color: #10141b;
 }
+
+/* --- fonts ------------------------------------------------------------- */
+
+.font-preview {
+	padding: 18px 20px;
+}
+
+.font-preview-text {
+	color: #e8edf3;
+}
+
+.font-sample {
+	color: #8a95a5;
+}

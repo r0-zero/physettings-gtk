@@ -4,15 +4,15 @@ CC ?= cc
 CFLAGS ?= -O2 -g
 XCFLAGS = -std=c11 -D_GNU_SOURCE -Wall -Wextra -Wno-unused-parameter \
 	  -DPS_VERSION=\"$(VERSION)\"
-PKGS = gtk4 libadwaita-1
+PKGS = gtk4 libadwaita-1 fontconfig
 INC = $(shell pkg-config --cflags $(PKGS)) -Isrc -Ibuild
 LIBS = $(shell pkg-config --libs $(PKGS)) $(LDFLAGS)
 
 BIN = physettings-gtk
 OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_picom.o \
-      build/page_appearance.o build/page_plymouth.o build/page_ardai.o build/page_automation.o \
+      build/page_appearance.o build/page_fonts.o build/page_plymouth.o build/page_ardai.o build/page_automation.o \
       build/page_about.o \
-      build/ardai.o build/bar.o build/keys.o build/picom.o build/appearance.o build/plymouth.o \
+      build/ardai.o build/bar.o build/keys.o build/picom.o build/appearance.o build/fonts.o build/plymouth.o \
       build/ardai_status.o build/ardai_watch.o build/ardai_jobs.o build/conffile.o \
       build/resources.o
 RES_XML = data/physettings-gtk.gresource.xml
@@ -21,7 +21,7 @@ RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependenci
 # GTK-free parts, tested without a display
 TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_picom tests/bin/test_appearance \
 	tests/bin/test_plymouth tests/bin/test_ardai_status tests/bin/test_ardai_watch \
-	tests/bin/test_ardai_jobs
+	tests/bin/test_ardai_jobs tests/bin/test_fonts
 
 all: $(BIN)
 
@@ -74,6 +74,10 @@ tests/bin/test_ardai_jobs: tests/test_ardai_jobs.c src/ardai_jobs.c src/ardai_jo
 	@mkdir -p tests/bin
 	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_ardai_jobs.c src/ardai_jobs.c \
 		src/conffile.c
+
+tests/bin/test_fonts: tests/test_fonts.c src/fonts.c src/fonts.h src/conffile.c src/conffile.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_fonts.c src/fonts.c src/conffile.c
 
 test: $(TESTS)
 	@for t in $(TESTS); do ./$$t || exit 1; done
