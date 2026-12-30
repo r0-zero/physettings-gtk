@@ -38,6 +38,16 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   style (the `style-N` themes of that layout) and whether it asks before shutting down or
   restarting are the `POWERMENU_*` lines in `phyos.conf`, which `pOS-powermenu` reads each time
   it opens. Everything here takes effect at once, so this page has no Apply.
+- **Boot splash** picks the plymouth theme phyOS shows while it boots and while it asks for the
+  disk password. Each theme in `/usr/share/plymouth/themes` is listed with a sketch of how it
+  looks, drawn from its own images (a preview image when it ships one, otherwise its background
+  and logo). Picking one only marks it; **Apply** asks first, then runs
+  `plymouth-set-default-theme THEME && mkinitcpio -P` as root, because the splash lives in the
+  initramfs and only shows once the images are rebuilt. Root comes from `sudo -A` with phyOS's
+  rofi password prompt (`$SUDO_ASKPASS`, or `pOS-askpass` when that is unset), or `pkexec` when
+  there is no askpass helper. If mkinitcpio fails, its output is shown. Below the list, **Boot
+  setup** says whether the plymouth hook is in `HOOKS`, whether the kernel command line has
+  `splash`, and offers **Rebuild** when the initramfs is older than the theme setting.
 - **ardai** shows whether ardaid is running, whether it is answering, and how many approvals are
   waiting. It asks ardaid over its socket with `{"op":"status"}`.
 - **Automation** turns ardai's service watchdog and scheduled jobs on and off and edits them
@@ -78,6 +88,9 @@ turns red when it is not running.
 | `~/.config/phyos/phyos.conf` | only `POWERMENU_TYPE`, `POWERMENU_STYLE` and `POWERMENU_CONFIRM` are changed, in place; other lines and comments stay |
 | `~/.config/phyos/phyos.conf.bak` | phyos.conf as it was before the last change |
 | `$pOS_CONFIG_DIR/rofi` | read only: the color schemes and power menu themes (`/usr/share/phyos/config` when unset) |
+| `/etc/plymouth/plymouthd.conf` | `Theme=` in `[Daemon]`, read here and set as root through `plymouth-set-default-theme` on Apply (`/usr/share/plymouth/plymouthd.defaults` when it sets none) |
+| `/usr/share/plymouth/themes` | read only: the installed plymouth themes and their images |
+| `/etc/mkinitcpio.conf`, `/etc/mkinitcpio.conf.d/*.conf`, `/boot/initramfs-*.img`, `/proc/cmdline` | read only: the Boot setup checks; Apply and Rebuild run `mkinitcpio -P` as root |
 | `~/.config/phyos/physettings/settings.conf` | the app's own settings (live preview on or off) |
 | `~/.config/phyos/ardai/ardai.conf` | only its `watch_unit`, `watch_interval` and `watch_max_restarts` lines, changed in place on Apply; `local_model` names are read for the job model list |
 | `~/.config/phyos/ardai/jobs.conf` | ardai's scheduled jobs, changed in place on Apply |
@@ -96,10 +109,11 @@ Needs gtk4 and libadwaita 1.5 or newer.
 ```sh
 make
 make test          # GTK-free tests for the bar files, the keys file, picom.conf, phyos.conf and
-                   # the theme links, ardai's watchdog lines and jobs.conf, and ardaid's replies
+                   # the theme links, plymouth's themes and boot checks, ardai's watchdog
+                   # lines and jobs.conf, and ardaid's replies
 ./physettings-gtk
-./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance, ardai,
-                                # automation or about
+./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance,
+                                # plymouth, ardai, automation or about
 make install       # PREFIX=/usr by default
 ```
 
@@ -122,6 +136,8 @@ C11, K&R, tabs, 100 columns.
 | `src/picom.c` | finds and edits settings in picom.conf in place, no GTK |
 | `src/page_appearance.c` | appearance page: wallpaper thumbnails, rofi colors, power menu |
 | `src/appearance.c` | phyos.conf edits, theme lists, the rofi and wallpaper links, no GTK |
+| `src/page_plymouth.c` | boot splash page: theme list, previews, the root Apply and Rebuild |
+| `src/plymouth.c` | plymouth themes, plymouthd.conf, mkinitcpio HOOKS and the boot checks, no GTK |
 | `src/page_ardai.c`, `src/ardai.c` | ardai page and the socket watcher shared with the header |
 | `src/ardai_status.c` | socket path and the status, units, jobs and job_run replies, no GTK |
 | `src/page_automation.c` | automation page: ardai's watchdog and scheduled jobs |
