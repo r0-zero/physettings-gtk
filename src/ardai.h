@@ -7,7 +7,7 @@
 #ifndef PS_ARDAI_H
 #define PS_ARDAI_H
 
-#include <glib-object.h>
+#include <gio/gio.h>
 
 G_BEGIN_DECLS
 
@@ -31,6 +31,15 @@ void ps_ardai_refresh(PsArdai *self);
 
 /* starts ardai-popup; FALSE with error set when it is not installed or cannot start */
 gboolean ps_ardai_open(PsArdai *self, GError **error);
+
+/*
+ * sends one request line (a JSON object, without "\n") to ardaid's socket and calls done
+ * with the first line of the answer, or with NULL when ardaid cannot be reached. done is
+ * not called once cancel is cancelled.
+ */
+typedef void (*PsArdaiAnswer)(const char *line, gpointer data);
+void ps_ardai_ask(const char *request, GCancellable *cancel, PsArdaiAnswer done,
+		  gpointer data);
 
 /* TRUE when the ardai-popup binary is in PATH */
 gboolean ps_ardai_has_popup(void);

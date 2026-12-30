@@ -9,6 +9,7 @@
 
 #include <gio/gio.h>
 #include <gio/gunixsocketaddress.h>
+#include <string.h>
 
 #include "ardai_status.h"
 
@@ -142,6 +143,94 @@ ps_ardai_refresh(PsArdai *self)
 	addr = g_unix_socket_address_new(path);
 	g_socket_client_connect_async(client, G_SOCKET_CONNECTABLE(addr), self->cancel,
 				      on_connected, c);
+}
+
+/* --- one-off requests ------------------------------------------------------ */
+
+struct ask {
+	char *request;
+	GCancellable *cancel;
+	PsArdaiAnswer done;
+	gpointer data;
+	GSocketConnection *conn;
+	GDataInputStream *in;
+};
+
+static void
+ask_end(struct ask *a, const char *line)
+{
+	if (!g_cancellable_is_cancelled(a->cancel))
+		a->done(line, a->data);
+	if (a->conn)
+		g_io_stream_close_async(G_IO_STREAM(a->conn), G_PRIORITY_DEFAULT, NULL, NULL,
+					NULL);
+	g_clear_object(&a->in);
+	g_clear_object(&a->conn);
+	g_clear_object(&a->cancel);
+	g_free(a->request);
+	g_free(a);
+}
+
+static void
+ask_on_line(GObject *src, GAsyncResult *res, gpointer data)
+{
+	struct ask *a = data;
+	g_autofree char *line = NULL;
+
+	line = g_data_input_stream_read_line_finish_utf8(G_DATA_INPUT_STREAM(src), res, NULL,
+							 NULL);
+	ask_end(a, line);
+}
+
+static void
+ask_on_written(GObject *src, GAsyncResult *res, gpointer data)
+{
+	struct ask *a = data;
+
+	if (!g_output_stream_write_all_finish(G_OUTPUT_STREAM(src), res, NULL, NULL)) {
+		ask_end(a, NULL);
+		return;
+	}
+	a->in = g_data_input_stream_new(g_io_stream_get_input_stream(G_IO_STREAM(a->conn)));
+	/* the jobs and units replies can be long */
+	g_buffered_input_stream_set_buffer_size(G_BUFFERED_INPUT_STREAM(a->in), 64 * 1024);
+	g_data_input_stream_read_line_async(a->in, G_PRIORITY_DEFAULT, a->cancel, ask_on_line,
+					    a);
+}
+
+static void
+ask_on_connected(GObject *src, GAsyncResult *res, gpointer data)
+{
+	struct ask *a = data;
+
+	a->conn = g_socket_client_connect_finish(G_SOCKET_CLIENT(src), res, NULL);
+	if (!a->conn) {
+		ask_end(a, NULL);
+		return;
+	}
+	g_output_stream_write_all_async(g_io_stream_get_output_stream(G_IO_STREAM(a->conn)),
+					a->request, strlen(a->request), G_PRIORITY_DEFAULT,
+					a->cancel, ask_on_written, a);
+}
+
+void
+ps_ardai_ask(const char *request, GCancellable *cancel, PsArdaiAnswer done, gpointer data)
+{
+	g_autoptr(GSocketClient) client = NULL;
+	g_autoptr(GSocketAddress) addr = NULL;
+	struct ask *a = g_new0(struct ask, 1);
+	char path[512];
+
+	a->request = g_strconcat(request, "\n", NULL);
+	a->cancel = cancel ? g_object_ref(cancel) : g_cancellable_new();
+	a->done = done;
+	a->data = data;
+	ardai_socket_path(path, sizeof(path));
+	client = g_socket_client_new();
+	g_socket_client_set_timeout(client, 3);
+	addr = g_unix_socket_address_new(path);
+	g_socket_client_connect_async(client, G_SOCKET_CONNECTABLE(addr), a->cancel,
+				      ask_on_connected, a);
 }
 
 static gboolean

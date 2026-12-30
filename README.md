@@ -40,6 +40,20 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   it opens. Everything here takes effect at once, so this page has no Apply.
 - **ardai** shows whether ardaid is running, whether it is answering, and how many approvals are
   waiting. It asks ardaid over its socket with `{"op":"status"}`.
+- **Automation** turns ardai's service watchdog and scheduled jobs on and off and edits them
+  (both are in ardai master since 71267e6). The watchdog part lists the user services ardai watches: each can be turned off (it stays in
+  `ardai.conf` as a `# watch_unit=` comment), set to restart without asking, or removed, and
+  **Add service** adds one; below are the check interval and the hourly limit of restarts
+  without asking. Each job shows when it runs and when it runs next; open it to change its
+  name, prompt, times (`09:00, 13:30`) or interval (`2h`), days and model, run it now, or
+  remove it. A built-in job (`run = maint`) shows as the maintenance report and keeps its
+  `run=` line. A job ardai would skip (no prompt, a bad time, both times and an interval, a
+  name used twice) says why in red. While ardaid runs, the page asks it every few seconds how
+  the services and jobs are doing (`{"op":"units"}`, `{"op":"jobs"}`). Apply writes only the lines that changed;
+  ardai reads `jobs.conf` again by itself, and Apply restarts ardai when the watchdog lines
+  changed (not while it is answering or waiting for an approval: then the toast says so). If
+  ardai or an editor changed a file while you were editing, Apply writes nothing and asks you
+  to Revert first.
 - **About** has the version, the source link, and the old physettings tools that have no page
   here yet (GRUB theme, SDDM theme, and pdwmc for window rules, mouse buttons and the look).
 
@@ -65,7 +79,10 @@ turns red when it is not running.
 | `~/.config/phyos/phyos.conf.bak` | phyos.conf as it was before the last change |
 | `$pOS_CONFIG_DIR/rofi` | read only: the color schemes and power menu themes (`/usr/share/phyos/config` when unset) |
 | `~/.config/phyos/physettings/settings.conf` | the app's own settings (live preview on or off) |
-| `$XDG_RUNTIME_DIR/ardai.sock` | ardaid's socket, read only |
+| `~/.config/phyos/ardai/ardai.conf` | only its `watch_unit`, `watch_interval` and `watch_max_restarts` lines, changed in place on Apply; `local_model` names are read for the job model list |
+| `~/.config/phyos/ardai/jobs.conf` | ardai's scheduled jobs, changed in place on Apply |
+| `~/.config/phyos/ardai/*.bak` | ardai.conf and jobs.conf as they were before the last Apply |
+| `$XDG_RUNTIME_DIR/ardai.sock` | ardaid's socket: status, units and jobs; "Run it now" sends `{"op":"job_run"}` |
 
 `$XDG_CONFIG_HOME` is used instead of `~/.config` when it is set, the same way dwmblocks and pdwmc
 do. Applying shortcuts needs `cc` and the X11 headers, like `pdwmc -b`.
@@ -79,9 +96,10 @@ Needs gtk4 and libadwaita 1.5 or newer.
 ```sh
 make
 make test          # GTK-free tests for the bar files, the keys file, picom.conf, phyos.conf and
-                   # the theme links, and the ardai status reply
+                   # the theme links, ardai's watchdog lines and jobs.conf, and ardaid's replies
 ./physettings-gtk
-./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance, ardai, about
+./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance, ardai,
+                                # automation or about
 make install       # PREFIX=/usr by default
 ```
 
@@ -105,6 +123,10 @@ C11, K&R, tabs, 100 columns.
 | `src/page_appearance.c` | appearance page: wallpaper thumbnails, rofi colors, power menu |
 | `src/appearance.c` | phyos.conf edits, theme lists, the rofi and wallpaper links, no GTK |
 | `src/page_ardai.c`, `src/ardai.c` | ardai page and the socket watcher shared with the header |
-| `src/ardai_status.c` | socket path and status reply parsing, no GTK |
+| `src/ardai_status.c` | socket path and the status, units, jobs and job_run replies, no GTK |
+| `src/page_automation.c` | automation page: ardai's watchdog and scheduled jobs |
+| `src/ardai_watch.c` | edits the watchdog lines in ardai.conf in place, no GTK |
+| `src/ardai_jobs.c` | edits jobs.conf in place and checks jobs the way ardaid does, no GTK |
+| `src/conffile.c` | reading, atomic writing and line splitting for the two above, no GTK |
 | `src/page_about.c` | about page |
 | `data/` | CSS, icons and logos, compiled into the binary as a GResource |

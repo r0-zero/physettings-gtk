@@ -12,6 +12,7 @@
 		<file alias="ps-picom-symbolic.svg">icons/ps-picom-symbolic.svg</file>
 		<file alias="ps-appearance-symbolic.svg">icons/ps-appearance-symbolic.svg</file>
 		<file alias="ps-ardai-symbolic.svg">icons/ps-ardai-symbolic.svg</file>
+		<file alias="ps-automation-symbolic.svg">icons/ps-automation-symbolic.svg</file>
 		<file alias="ps-about-symbolic.svg">icons/ps-about-symbolic.svg</file>
 		<file alias="ps-drag-symbolic.svg">icons/ps-drag-symbolic.svg</file>
 	</gresource>

@@ -10,14 +10,16 @@ LIBS = $(shell pkg-config --libs $(PKGS)) $(LDFLAGS)
 
 BIN = physettings-gtk
 OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_picom.o \
-      build/page_appearance.o build/page_ardai.o build/page_about.o build/ardai.o build/bar.o \
-      build/keys.o build/picom.o build/appearance.o build/ardai_status.o build/resources.o
+      build/page_appearance.o build/page_ardai.o build/page_automation.o build/page_about.o \
+      build/ardai.o build/bar.o build/keys.o build/picom.o build/appearance.o \
+      build/ardai_status.o build/ardai_watch.o build/ardai_jobs.o build/conffile.o \
+      build/resources.o
 RES_XML = data/physettings-gtk.gresource.xml
 RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
 
 # GTK-free parts, tested without a display
 TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_picom tests/bin/test_appearance \
-	tests/bin/test_ardai_status
+	tests/bin/test_ardai_status tests/bin/test_ardai_watch tests/bin/test_ardai_jobs
 
 all: $(BIN)
 
@@ -54,6 +56,18 @@ tests/bin/test_picom: tests/test_picom.c src/picom.c src/picom.h
 tests/bin/test_appearance: tests/test_appearance.c src/appearance.c src/appearance.h
 	@mkdir -p tests/bin
 	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_appearance.c src/appearance.c
+
+tests/bin/test_ardai_watch: tests/test_ardai_watch.c src/ardai_watch.c src/ardai_watch.h \
+		src/conffile.c src/conffile.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_ardai_watch.c src/ardai_watch.c \
+		src/conffile.c
+
+tests/bin/test_ardai_jobs: tests/test_ardai_jobs.c src/ardai_jobs.c src/ardai_jobs.h \
+		src/conffile.c src/conffile.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_ardai_jobs.c src/ardai_jobs.c \
+		src/conffile.c
 
 test: $(TESTS)
 	@for t in $(TESTS); do ./$$t || exit 1; done
