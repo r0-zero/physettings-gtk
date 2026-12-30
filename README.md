@@ -7,11 +7,13 @@ The Go and GTK3 version that used to live here is in the history of `master`.
 
 ## Pages
 
-- **Status bar** edits the bar pdwm draws (the dwmblocks built into pdwm). A live preview at the
-  top shows the bar as it will look. Blocks in the bar can be dragged into a new order, turned on
-  and off, and their command, update interval and signal changed. Nothing is written until
-  **Apply**, which saves the files and restarts dwmblocks; **Revert** reloads them. Two blocks on
-  the same signal, or a command longer than dwmblocks can hold (49 characters), are flagged.
+- **Status bar** edits the blocks of the bar pdwm shows: pdwmbar when it is installed, otherwise
+  the dwmblocks built into pdwm. Both read the same files. A live preview at the top shows the bar
+  as it will look. Blocks in the bar can be dragged into a new order, turned on and off, and their
+  command, update interval and signal changed. Nothing is written until **Apply**, which saves the
+  files; a running pdwmbar picks them up by itself, dwmblocks is restarted. **Revert** reloads
+  them. Two blocks on the same signal are flagged, and without pdwmbar so is a command longer than
+  dwmblocks can hold (49 characters).
 - **Shortcuts** edits pdwm's key bindings, the same `keys` file pdwmc works on. Each shortcut
   shows its keys as keycaps; open it to change the keys (press them in the shortcut window, or
   pick the modifiers and type the key), the command it runs (plainly or in the terminal) or the
