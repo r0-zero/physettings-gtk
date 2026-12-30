@@ -6,6 +6,9 @@
  * them by itself), Revert reloads them.
  * Rows are rebuilt from the model after a reorder or an on/off switch, and the row that moved
  * plays a short slide-in so the eye can follow it.
+ *
+ * With pdwmbar installed the page also sets the bar's font, size and height (see barfont.h).
+ * Those go through the same apply bar; Apply writes them first, then the blocks.
  */
 #include "page_bar.h"
 
@@ -14,11 +17,17 @@
 #include <string.h>
 
 #include "bar.h"
+#include "barfont.h"
+#include "conffile.h"
+#include "fontlist.h"
+#include "fonts.h"
 #include "window.h"
 
 #define LIVE_TIMEOUT_S 3
 #define CHIP_MAX_CHARS 40
 #define TAGS 5
+#define BAR_FONT_DEFAULT "Monospace"
+#define BAR_FONT_SAMPLE "1 2 3 4 5    CPU 12%  RAM 3.1G  Wed 22:30"
 
 struct page {
 	GtkWidget *root;
@@ -46,6 +55,17 @@ struct page {
 	guint rebuild_id;
 	guint reload_id;
 	gint64 saved_at;        /* our own save, so its file events are not taken as edits */
+
+	/* pdwmbar's font (see barfont.h), apart from the blocks */
+	GtkWidget *font_group;
+	GtkWidget *font_row;
+	GtkWidget *font_size_row;
+	GtkWidget *height_row;
+	GtkWidget *font_sample;
+	GtkStringList *font_list;
+	struct barfont font_saved;
+	int height_saved;
+	gboolean font_syncing;
 };
 
 /* --- small helpers ------------------------------------------------------- */
@@ -185,15 +205,20 @@ settings_set_live(gboolean live)
 
 /* --- apply bar ------------------------------------------------------------ */
 
+static gboolean font_changed(struct page *pg);
+static gboolean height_changed(struct page *pg);
+
 static void
 update_apply(struct page *pg)
 {
 	gboolean ok = bar_valid(pg);
 
-	gtk_revealer_set_reveal_child(GTK_REVEALER(pg->revealer), pg->changed);
+	gtk_revealer_set_reveal_child(GTK_REVEALER(pg->revealer),
+				      pg->changed || font_changed(pg) || height_changed(pg));
 	gtk_widget_set_sensitive(pg->apply_btn, ok);
 	gtk_label_set_text(GTK_LABEL(pg->apply_sub),
 			   !ok ? "A command is too long for dwmblocks, shorten it to apply"
+			   : height_changed(pg) ? "The new height shows once pdwm restarts"
 			   : have_pdwmbar() ? "pdwmbar shows the change when you apply"
 					    : "dwmblocks restarts when you apply");
 }
@@ -203,6 +228,231 @@ mark_changed(struct page *pg)
 {
 	pg->changed = TRUE;
 	update_apply(pg);
+}
+
+/* --- pdwmbar's font ------------------------------------------------------------ */
+
+static char *
+bar_conf_path(void)
+{
+	g_autofree char *dir = barfont_config_dir();
+
+	return dir ? g_build_filename(dir, "pdwmbar.conf", NULL) : NULL;
+}
+
+static char *
+bar_style_path(void)
+{
+	g_autofree char *dir = barfont_config_dir();
+	g_autofree char *conf = bar_conf_path();
+	g_autofree char *text = conf ? conffile_read(conf) : NULL;
+
+	return dir ? barfont_style_path(dir, text) : NULL;
+}
+
+/* the family picked in the font row, NULL for monospace */
+static const char *
+font_picked(struct page *pg)
+{
+	guint sel = adw_combo_row_get_selected(ADW_COMBO_ROW(pg->font_row));
+
+	if (!pg->font_list || sel == 0 || sel == GTK_INVALID_LIST_POSITION)
+		return NULL;
+	return gtk_string_list_get_string(pg->font_list, sel);
+}
+
+static int
+size_picked(struct page *pg)
+{
+	return (int)adw_spin_row_get_value(ADW_SPIN_ROW(pg->font_size_row));
+}
+
+static gboolean
+font_changed(struct page *pg)
+{
+	if (!pg->font_row || !have_pdwmbar())
+		return FALSE;
+	return g_strcmp0(font_picked(pg), pg->font_saved.family) != 0 ||
+	       size_picked(pg) != pg->font_saved.size;
+}
+
+static gboolean
+height_changed(struct page *pg)
+{
+	if (!pg->height_row || !have_pdwmbar())
+		return FALSE;
+	return (int)adw_spin_row_get_value(ADW_SPIN_ROW(pg->height_row)) != pg->height_saved;
+}
+
+static void
+update_font_view(struct page *pg)
+{
+	const char *fam = font_picked(pg);
+	int size = size_picked(pg), need = barfont_min_height(size);
+	int height = (int)adw_spin_row_get_value(ADW_SPIN_ROW(pg->height_row));
+	PangoAttrList *attrs = pango_attr_list_new();
+	g_autofree char *sub = NULL;
+
+	pango_attr_list_insert(attrs, pango_attr_family_new(fam ? fam : "monospace"));
+	pango_attr_list_insert(attrs, pango_attr_size_new_absolute(size * PANGO_SCALE));
+	gtk_label_set_attributes(GTK_LABEL(pg->font_sample), attrs);
+	pango_attr_list_unref(attrs);
+
+	if (height < need)
+		sub = g_strdup_printf("Text at %dpx fits best in a bar at least %dpx tall. pdwmbar "
+				      "reads this when it starts.",
+				      size, need);
+	else
+		sub = g_strdup("In pixels. pdwmbar reads this when it starts, so a new height "
+			       "shows once pdwm restarts.");
+	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->height_row), sub);
+	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->font_row),
+				    fam ? "" : "The monospace font set on the Fonts page");
+	if (height < need)
+		gtk_widget_add_css_class(pg->height_row, "bar-height-short");
+	else
+		gtk_widget_remove_css_class(pg->height_row, "bar-height-short");
+	update_apply(pg);
+}
+
+static void
+on_font_changed(GObject *obj, GParamSpec *pspec, gpointer data)
+{
+	struct page *pg = data;
+
+	if (!pg->font_syncing)
+		update_font_view(pg);
+}
+
+static void
+font_load(struct page *pg)
+{
+	g_autofree char *style = bar_style_path(), *conf = bar_conf_path();
+	g_autofree char *css = style ? conffile_read(style) : NULL;
+	g_autofree char *conf_text = conf ? conffile_read(conf) : NULL;
+	GPtrArray *fams[FONT_NROLES];
+	GtkStringList *list;
+	guint sel = 0, i;
+	int r;
+
+	gtk_widget_set_visible(pg->font_group, have_pdwmbar());
+	barfont_free(&pg->font_saved);
+	barfont_parse(&pg->font_saved, css);
+	pg->height_saved = barfont_height(conf_text);
+
+	fontlist_families(fams);
+	list = gtk_string_list_new(NULL);
+	gtk_string_list_append(list, BAR_FONT_DEFAULT);
+	if (pg->font_saved.family) {
+		for (i = 0; i < fams[FONT_SANS]->len && !sel; i++)
+			if (!strcmp(fams[FONT_SANS]->pdata[i], pg->font_saved.family))
+				sel = i + 1;
+		if (!sel) {
+			/* not installed (any more): keep it pickable */
+			gtk_string_list_append(list, pg->font_saved.family);
+			sel = 1;
+		}
+	}
+	for (i = 0; i < fams[FONT_SANS]->len; i++)
+		gtk_string_list_append(list, fams[FONT_SANS]->pdata[i]);
+	for (r = 0; r < FONT_NROLES; r++)
+		g_ptr_array_unref(fams[r]);
+
+	pg->font_syncing = TRUE;
+	g_set_object(&pg->font_list, list);
+	adw_combo_row_set_model(ADW_COMBO_ROW(pg->font_row), G_LIST_MODEL(list));
+	adw_combo_row_set_selected(ADW_COMBO_ROW(pg->font_row), sel);
+	adw_spin_row_set_value(ADW_SPIN_ROW(pg->font_size_row), pg->font_saved.size);
+	adw_spin_row_set_value(ADW_SPIN_ROW(pg->height_row), pg->height_saved);
+	pg->font_syncing = FALSE;
+	g_object_unref(list);
+	update_font_view(pg);
+}
+
+/* writes the font block and the height; FALSE with a toast when a file can't be saved */
+static gboolean
+font_save(struct page *pg)
+{
+	if (font_changed(pg)) {
+		g_autofree char *path = bar_style_path();
+		g_autofree char *old = path ? conffile_read(path) : NULL;
+		g_autofree char *text = NULL;
+		struct barfont f = { (char *)font_picked(pg), size_picked(pg) };
+
+		text = barfont_apply(old, &f);
+		if (!path || conffile_save(path, text, old, 0644) != 0) {
+			g_autofree char *msg = g_strdup_printf("Couldn't save pdwmbar's style: %s",
+							       g_strerror(errno));
+
+			ps_toast(pg->root, msg);
+			return FALSE;
+		}
+	}
+	if (height_changed(pg)) {
+		g_autofree char *path = bar_conf_path();
+		g_autofree char *old = path ? conffile_read(path) : NULL;
+		g_autofree char *text = NULL;
+		char num[16];
+
+		snprintf(num, sizeof num, "%d",
+			 (int)adw_spin_row_get_value(ADW_SPIN_ROW(pg->height_row)));
+		text = ini_set(old, "bar", "height", num);
+		if (!path || conffile_save(path, text, old, 0644) != 0) {
+			g_autofree char *msg = g_strdup_printf("Couldn't save pdwmbar.conf: %s",
+							       g_strerror(errno));
+
+			ps_toast(pg->root, msg);
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+static GtkWidget *
+font_group_new(struct page *pg)
+{
+	g_autoptr(GtkListItemFactory) f = fontlist_factory_new(FONT_MONO, BAR_FONT_DEFAULT);
+	g_autoptr(GtkExpression) expr =
+		gtk_property_expression_new(GTK_TYPE_STRING_OBJECT, NULL, "string");
+	GtkWidget *sample_box;
+
+	pg->font_group = adw_preferences_group_new();
+	adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(pg->font_group), "Font");
+	adw_preferences_group_set_description(
+		ADW_PREFERENCES_GROUP(pg->font_group),
+		"pdwmbar's text. It changes as soon as you apply. Your own rules in pdwmbar's "
+		"style.css stay as they are.");
+
+	pg->font_row = adw_combo_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->font_row), "Font");
+	adw_combo_row_set_list_factory(ADW_COMBO_ROW(pg->font_row), f);
+	adw_combo_row_set_expression(ADW_COMBO_ROW(pg->font_row), expr);
+	adw_combo_row_set_enable_search(ADW_COMBO_ROW(pg->font_row), TRUE);
+	g_signal_connect(pg->font_row, "notify::selected", G_CALLBACK(on_font_changed), pg);
+
+	pg->font_size_row = adw_spin_row_new_with_range(8, 40, 1);
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->font_size_row), "Text size");
+	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->font_size_row), "In pixels");
+	g_signal_connect(pg->font_size_row, "notify::value", G_CALLBACK(on_font_changed), pg);
+
+	pg->height_row = adw_spin_row_new_with_range(16, 200, 1);
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->height_row), "Bar height");
+	g_signal_connect(pg->height_row, "notify::value", G_CALLBACK(on_font_changed), pg);
+
+	sample_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_widget_add_css_class(sample_box, "bar-font-sample");
+	pg->font_sample = gtk_label_new(BAR_FONT_SAMPLE);
+	gtk_label_set_xalign(GTK_LABEL(pg->font_sample), 0);
+	gtk_label_set_ellipsize(GTK_LABEL(pg->font_sample), PANGO_ELLIPSIZE_END);
+	gtk_widget_set_hexpand(pg->font_sample, TRUE);
+	gtk_box_append(GTK_BOX(sample_box), pg->font_sample);
+
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(pg->font_group), pg->font_row);
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(pg->font_group), pg->font_size_row);
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(pg->font_group), pg->height_row);
+	/* a group lists its rows before other widgets, so the sample sits under the rows */
+	adw_preferences_group_add(ADW_PREFERENCES_GROUP(pg->font_group), sample_box);
+	return pg->font_group;
 }
 
 /* --- preview -------------------------------------------------------------- */
@@ -995,9 +1245,20 @@ on_apply(GtkButton *btn, gpointer data)
 {
 	struct page *pg = data;
 
+	gboolean font = font_changed(pg), height = height_changed(pg);
+
 	if (!bar_valid(pg))
 		return;
 	pg->saved_at = g_get_monotonic_time();
+	if ((font || height) && !font_save(pg))
+		return;
+	if (font || height)
+		font_load(pg);
+	if (!pg->changed) {
+		ps_toast(pg->root, height ? "Saved. The new height shows once pdwm restarts"
+					  : "Bar font updated");
+		return;
+	}
 	if (bar_save(&pg->bar) != 0) {
 		g_autofree char *msg = g_strdup_printf("Couldn't save the bar: %s",
 						       g_strerror(errno));
@@ -1017,6 +1278,7 @@ on_revert(GtkButton *btn, gpointer data)
 	struct page *pg = data;
 
 	load(pg);
+	font_load(pg);
 	ps_toast(pg->root, "Changes reverted");
 }
 
@@ -1141,6 +1403,8 @@ page_free(gpointer data)
 	g_hash_table_unref(pg->chip_labels);
 	if (pg->loaded)
 		bar_free(&pg->bar);
+	barfont_free(&pg->font_saved);
+	g_clear_object(&pg->font_list);
 	g_free(pg->enter_name);
 	g_free(pg);
 }
@@ -1201,6 +1465,8 @@ page_bar_new(void)
 				 ADW_PREFERENCES_GROUP(preview_group));
 	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs), ADW_PREFERENCES_GROUP(live_group));
 	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs),
+				 ADW_PREFERENCES_GROUP(font_group_new(pg)));
+	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs),
 				 ADW_PREFERENCES_GROUP(pg->notice_group));
 	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs),
 				 ADW_PREFERENCES_GROUP(pg->active_group));
@@ -1220,6 +1486,8 @@ page_bar_new(void)
 	gtk_box_append(GTK_BOX(pg->root), pg->stack);
 	gtk_box_append(GTK_BOX(pg->root), apply_bar_new(pg));
 
+	/* the font first: the apply bar looks at both */
+	font_load(pg);
 	load(pg);
 	watch(pg);
 	return pg->root;

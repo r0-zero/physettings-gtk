@@ -246,7 +246,7 @@ fontconf_free(struct fontconf *c)
 	}
 }
 
-/* --- GTK settings.ini ------------------------------------------------------- */
+/* --- GTK settings.ini and other key files ------------------------------------------------------- */
 
 char *
 gtkini_path(const char *gtkdir)
@@ -302,13 +302,27 @@ key_line(const char *s, const char *e, const char *key, const char **a, const ch
 }
 
 static int
-is_settings(const char *a, const char *z)
+is_group(const char *a, const char *z, const char *group)
 {
-	return z - a == 8 && !strncmp(a, "Settings", 8);
+	size_t n = strlen(group);
+
+	return (size_t)(z - a) == n && !strncmp(a, group, n);
 }
 
 char *
 gtkini_get(const char *text, const char *key)
+{
+	return ini_get(text, "Settings", key);
+}
+
+char *
+gtkini_set(const char *text, const char *key, const char *value)
+{
+	return ini_set(text, "Settings", key, value);
+}
+
+char *
+ini_get(const char *text, const char *group, const char *key)
 {
 	size_t *starts, n, i;
 	int in_settings = 0;
@@ -323,7 +337,7 @@ gtkini_get(const char *text, const char *key)
 		const char *a, *z;
 
 		if (group_line(s, e, &a, &z)) {
-			in_settings = is_settings(a, z);
+			in_settings = is_group(a, z, group);
 			continue;
 		}
 		if (in_settings && key_line(s, e, key, &a, &z)) {
@@ -346,7 +360,7 @@ blank_line(const char *s, const char *e)
 }
 
 char *
-gtkini_set(const char *text, const char *key, const char *value)
+ini_set(const char *text, const char *group, const char *key, const char *value)
 {
 	struct conffile_buf b = { 0 };
 	size_t *starts = NULL, n, i, tlen, last_key = (size_t)-1, insert = (size_t)-1;
@@ -364,7 +378,7 @@ gtkini_set(const char *text, const char *key, const char *value)
 		if (group_line(s, e, &a, &z)) {
 			if (in_settings)
 				group_end = i;
-			in_settings = is_settings(a, z);
+			in_settings = is_group(a, z, group);
 			if (in_settings && !have_group) {
 				have_group = 1;
 				group_start = i;
@@ -377,7 +391,7 @@ gtkini_set(const char *text, const char *key, const char *value)
 	if (in_settings)
 		group_end = n;
 	if (last_key == (size_t)-1 && have_group) {
-		/* a new key goes at the end of [Settings], above the blank lines that close it */
+		/* a new key goes at the end of its group, above the blank lines that close it */
 		insert = group_end;
 		while (insert > group_start + 1 &&
 		       blank_line(text + starts[insert - 1], text + LINE_END(insert - 1)))
@@ -404,7 +418,7 @@ gtkini_set(const char *text, const char *key, const char *value)
 			conffile_buf_add(&b, "\n", 1);
 		if (b.len)
 			conffile_buf_add(&b, "\n", 1);
-		conffile_buf_printf(&b, "[Settings]\n%s=%s\n", key, value);
+		conffile_buf_printf(&b, "[%s]\n%s=%s\n", group, key, value);
 	}
 	free(starts);
 	return conffile_buf_take(&b);

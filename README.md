@@ -14,6 +14,14 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   files; a running pdwmbar picks them up by itself, dwmblocks is restarted. **Revert** reloads
   them. Two blocks on the same signal are flagged, and without pdwmbar so is a command longer than
   dwmblocks can hold (49 characters).
+  With pdwmbar installed, a **Font** group sets the bar's font (any installed text font, or
+  Monospace, which is the one picked on the Fonts page), its size in pixels and the bar's height.
+  The font and size are one marked block in `~/.config/phyos/pdwmbar/style.css` (or the file
+  `style=` names); your other rules there stay, and pdwmbar picks the block up at once. Back
+  to Monospace at 14px removes the block, so pdwmbar's built-in style applies again
+  ("JetBrains Mono", then monospace). The height is `height=` in `[bar]` of `pdwmbar.conf`,
+  which pdwmbar reads when it starts, so it shows once pdwm restarts; the row turns red when
+  the text is too tall for the bar.
 - **Shortcuts** edits pdwm's key bindings, the same `keys` file pdwmc works on. Each shortcut
   shows its keys as keycaps; open it to change the keys (press them in the shortcut window, or
   pick the modifiers and type the key), the command it runs (plainly or in the terminal) or the
@@ -94,6 +102,8 @@ turns red when it is not running.
 | `~/.config/phyos/dwmblocks/dwmblocks.cfg` | the bar's block list, rewritten on Apply |
 | `~/.config/phyos/dwmblocks/dwmblocks.cfg.bak` | the list as it was before the last Apply |
 | `~/.config/phyos/dwmblocks/statusbar/*.cfg` | one file per block, rewritten only when edited |
+| `~/.config/phyos/pdwmbar/style.css` | only physettings' marked bar font block, on Apply; the old file is kept as `style.css.bak` |
+| `~/.config/phyos/pdwmbar/pdwmbar.conf` | only `height=` in `[bar]`, on Apply when it changed; the old file is kept as `pdwmbar.conf.bak` |
 | `~/.config/phyos/pdwm/keys` | pdwm's key bindings, rewritten on Apply (comments are kept) |
 | `~/.config/phyos/pdwm/keys.bak` | the keys as they were before the last Apply |
 | `~/.config/phyos/pdwm/libdwm-conf.so` | rebuilt on Apply, with `dwm-conf.o`, `dwm-conf.c` and `dwm.h` from `/etc/xdg/pdwm` as pdwmc does |
@@ -128,8 +138,8 @@ Needs gtk4, libadwaita 1.5 or newer, and fontconfig.
 make
 make test          # GTK-free tests for the bar files, the keys file, picom.conf, phyos.conf and
                    # the theme links, plymouth's themes and boot checks, ardai's watchdog
-                   # lines and jobs.conf, ardaid's replies, and the fonts file and
-                   # settings.ini
+                   # lines and jobs.conf, ardaid's replies, the fonts file, settings.ini and
+                   # pdwmbar's font block
 ./physettings-gtk
 ./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance,
                                 # fonts, plymouth, ardai, automation or about
@@ -156,6 +166,8 @@ C11, K&R, tabs, 100 columns.
 | `src/page_appearance.c` | appearance page: wallpaper thumbnails, rofi colors, power menu |
 | `src/appearance.c` | phyos.conf edits, theme lists, the rofi and wallpaper links, no GTK |
 | `src/page_fonts.c` | fonts page: font lists, preview, fc-match lookups |
+| `src/fontlist.c` | installed font families and the font picker's list rows, shared by two pages |
+| `src/barfont.c` | pdwmbar's font block in its style.css and its height, no GTK |
 | `src/fonts.c` | physettings' fontconfig file and `gtk-font-name` in settings.ini, no GTK |
 | `src/page_plymouth.c` | boot splash page: theme list, previews, the root Apply and Rebuild |
 | `src/plymouth.c` | plymouth themes, plymouthd.conf, mkinitcpio HOOKS and the boot checks, no GTK |
