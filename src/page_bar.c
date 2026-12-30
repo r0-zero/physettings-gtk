@@ -2,7 +2,8 @@
  * page_bar — edits the dwmblocks layout that pdwm's bar shows.
  *
  * The page keeps a struct bar (see bar.h) as the working copy. Every edit changes that copy
- * and shows the apply bar; Apply writes the files and restarts dwmblocks, Revert reloads them.
+ * and shows the apply bar; Apply writes the files and restarts dwmblocks (pdwmbar reloads
+ * them by itself), Revert reloads them.
  * Rows are rebuilt from the model after a reorder or an on/off switch, and the row that moved
  * plays a short slide-in so the eye can follow it.
  */
@@ -95,13 +96,55 @@ row_name(GtkWidget *w)
 	return g_object_get_data(G_OBJECT(w), "ps-block");
 }
 
+/* pdwmbar, when installed, is the bar pdwm starts (in place of dwmblocks) */
+static gboolean
+have_pdwmbar(void)
+{
+	static int known = -1;
+
+	if (known < 0) {
+		g_autofree char *bin = g_find_program_in_path("pdwmbar");
+
+		known = bin != NULL;
+	}
+	return known;
+}
+
+/* dwmblocks cuts commands at BAR_CMD_MAX characters; pdwmbar has no such limit */
+static size_t
+cmd_limit(void)
+{
+	return have_pdwmbar() ? G_MAXSIZE : BAR_CMD_MAX;
+}
+
+/* TRUE when a process called name runs (as pgrep -x would say) */
+static gboolean
+process_running(const char *name)
+{
+	g_autoptr(GDir) d = g_dir_open("/proc", 0, NULL);
+	const char *e;
+
+	if (!d)
+		return FALSE;
+	while ((e = g_dir_read_name(d))) {
+		g_autofree char *path = NULL, *comm = NULL;
+
+		if (!g_ascii_isdigit(e[0]))
+			continue;
+		path = g_strdup_printf("/proc/%s/comm", e);
+		if (g_file_get_contents(path, &comm, NULL, NULL) && !strcmp(g_strchomp(comm), name))
+			return TRUE;
+	}
+	return FALSE;
+}
+
 static gboolean
 bar_valid(struct page *pg)
 {
 	size_t i;
 
 	for (i = 0; i < pg->bar.len; i++)
-		if (pg->bar.blocks[i].active && strlen(pg->bar.blocks[i].cmd) > BAR_CMD_MAX)
+		if (pg->bar.blocks[i].active && strlen(pg->bar.blocks[i].cmd) > cmd_limit())
 			return FALSE;
 	return TRUE;
 }
@@ -150,8 +193,9 @@ update_apply(struct page *pg)
 	gtk_revealer_set_reveal_child(GTK_REVEALER(pg->revealer), pg->changed);
 	gtk_widget_set_sensitive(pg->apply_btn, ok);
 	gtk_label_set_text(GTK_LABEL(pg->apply_sub),
-			   ok ? "dwmblocks restarts when you apply"
-			      : "A command is too long for dwmblocks, shorten it to apply");
+			   !ok ? "A command is too long for dwmblocks, shorten it to apply"
+			   : have_pdwmbar() ? "pdwmbar shows the change when you apply"
+					    : "dwmblocks restarts when you apply");
 }
 
 static void
@@ -390,7 +434,7 @@ row_summary(struct page *pg, size_t i)
 	else
 		g_string_assign(s, "runs once when the bar starts");
 
-	if (b->active && strlen(b->cmd) > BAR_CMD_MAX)
+	if (b->active && strlen(b->cmd) > cmd_limit())
 		g_string_append_printf(s, "  <span foreground=\"#ff5a5a\">command is longer than "
 				       "%d characters</span>", BAR_CMD_MAX);
 	clash = b->active ? bar_signal_clash(&pg->bar, i, b->signal) : -1;
@@ -462,7 +506,7 @@ on_cmd_apply(AdwEntryRow *e, gpointer data)
 static void
 on_cmd_changed(GtkEditable *e, gpointer data)
 {
-	gboolean too_long = strlen(gtk_editable_get_text(e)) > BAR_CMD_MAX;
+	gboolean too_long = strlen(gtk_editable_get_text(e)) > cmd_limit();
 
 	if (too_long)
 		gtk_widget_add_css_class(GTK_WIDGET(e), "error");
@@ -672,7 +716,9 @@ block_row_new(struct page *pg, size_t i, size_t nactive)
 					      BAR_INTERVAL_MAX, b->interval, 0));
 	adw_expander_row_add_row(ADW_EXPANDER_ROW(row),
 				 spin_row_new(pg, b->name, "Signal",
-					      "pkill -RTMIN+N dwmblocks refreshes it, 0 for none",
+					      have_pdwmbar()
+						      ? "pkill -RTMIN+N pdwmbar refreshes it, 0 for none"
+						      : "pkill -RTMIN+N dwmblocks refreshes it, 0 for none",
 					      BAR_SIGNAL_MAX, b->signal, 1));
 
 	if (b->active && nactive > 1) {
@@ -914,11 +960,22 @@ watch(struct page *pg)
 static void
 restart_dwmblocks(struct page *pg)
 {
-	g_autofree char *bin = g_find_program_in_path("dwmblocks");
+	g_autofree char *bin = NULL;
 	g_autoptr(GError) err = NULL;
 	const char *argv[] = { "/bin/sh", "-c",
 			       "pkill -x dwmblocks; setsid -f dwmblocks >/dev/null 2>&1", NULL };
 
+	/* pdwmbar watches dwmblocks.cfg and the block files itself: starting
+	 * dwmblocks next to it would only run every block twice */
+	if (process_running("pdwmbar")) {
+		ps_toast(pg->root, "Status bar updated");
+		return;
+	}
+	if (have_pdwmbar()) {
+		ps_toast(pg->root, "Saved. pdwmbar shows it when it starts");
+		return;
+	}
+	bin = g_find_program_in_path("dwmblocks");
 	if (!bin) {
 		ps_toast(pg->root, "Saved. dwmblocks isn't installed, so nothing was restarted");
 		return;
