@@ -225,6 +225,64 @@ row.dragging {
 	font-weight: 700;
 }
 
+/* --- boot splash ------------------------------------------------------- */
+
+.ply-hero {
+	padding: 6px 0 4px 0;
+}
+
+.ply-preview {
+	border-radius: 14px;
+	background-color: #000000;
+	box-shadow: 0 6px 24px alpha(black, 0.45), 0 0 0 1px alpha(white, 0.06);
+}
+
+.ply-thumb {
+	border-radius: 6px;
+	background-color: #000000;
+	box-shadow: 0 0 0 1px alpha(white, 0.08);
+}
+
+/* script themes animate, so the preview's logo breathes a little */
+@keyframes ply-breathe {
+	0% { opacity: 1; }
+	50% { opacity: 0.55; }
+	100% { opacity: 1; }
+}
+
+.ply-preview .ply-logo {
+	animation: ply-breathe 2400ms ease-in-out infinite;
+}
+
+.ply-text {
+	color: #c8d0da;
+	font-size: 9pt;
+	padding: 14px 16px;
+}
+
+.ply-text-small {
+	color: #c8d0da;
+	font-size: 5pt;
+	padding: 3px 5px;
+}
+
+.ply-badge {
+	color: #1e90ff;
+	font-size: 9pt;
+	font-weight: 700;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background-color: alpha(#1e90ff, 0.14);
+}
+
+.ply-good {
+	color: #1e90ff;
+}
+
+.ply-warn {
+	color: #ff5a5a;
+}
+
 /* --- ardai and about pages --------------------------------------------- */
 
 .hero {
