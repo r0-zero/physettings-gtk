@@ -68,10 +68,10 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   and logo). Picking one only marks it; **Apply** asks first, then runs
   `plymouth-set-default-theme THEME && mkinitcpio -P` as root, because the splash lives in the
   initramfs and only shows once the images are rebuilt. Root comes from `sudo -A` with phyOS's
-  rofi password prompt (`$SUDO_ASKPASS`, or `pOS-askpass` when that is unset), or `pkexec` when
-  there is no askpass helper. If mkinitcpio fails, its output is shown. Below the list, **Boot
-  setup** says whether the plymouth hook is in `HOOKS`, whether the kernel command line has
-  `splash`, and offers **Rebuild** when the initramfs is older than the theme setting.
+  password prompt, phyos-askpass (`$SUDO_ASKPASS`, or `pOS-askpass` when that is unset), or
+  `pkexec` when there is no askpass helper. If mkinitcpio fails, its output is shown. Below the
+  list, **Boot setup** says whether the plymouth hook is in `HOOKS`, whether the kernel command
+  line has `splash`, and offers **Rebuild** when the initramfs is older than the theme setting.
 - **ardai** shows whether ardaid is running, whether it is answering, and how many approvals are
   waiting. It asks ardaid over its socket with `{"op":"status"}`.
 - **Automation** turns ardai's service watchdog and scheduled jobs on and off and edits them

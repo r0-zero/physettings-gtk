@@ -6,8 +6,8 @@
  * theme's own images. Picking one only marks it; Apply asks once more, because the change is
  * system wide and needs root: it runs plymouth-set-default-theme and then mkinitcpio -P, since
  * the splash lives in the initramfs and shows only after the images are rebuilt. Root comes
- * from sudo -A with phyOS's rofi password prompt (pOS-askpass), or pkexec when there is no
- * askpass helper. Nothing is run as root without that dialog.
+ * from sudo -A with phyOS's password prompt (pOS-askpass, which runs phyos-askpass), or pkexec
+ * when there is no askpass helper. Nothing is run as root without that dialog.
  *
  * The Boot setup group says whether the splash can show at all: the plymouth hook in
  * mkinitcpio.conf, splash on the kernel command line, and whether the initramfs is older than
@@ -30,7 +30,6 @@
 #define THUMB_H 40
 #define OUTPUT_MAX 12000
 #define ASKPASS_PHYOS "/usr/share/phyos/util-scripts/pOS-askpass"
-#define CONFIG_PHYOS "/usr/share/phyos/config"
 
 struct page {
 	GtkWidget *root;
@@ -447,11 +446,8 @@ run_root(struct page *pg, const char *script, const char *theme)
 
 	l = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE |
 				      G_SUBPROCESS_FLAGS_STDERR_MERGE);
-	if (askpass && sudo) {
+	if (askpass && sudo)
 		g_subprocess_launcher_setenv(l, "SUDO_ASKPASS", askpass, TRUE);
-		/* pOS-askpass finds its rofi theme there */
-		g_subprocess_launcher_setenv(l, "pOS_CONFIG_DIR", CONFIG_PHYOS, FALSE);
-	}
 	proc = g_subprocess_launcher_spawnv(l, (const char *const *)argv->pdata, &err);
 	if (!proc) {
 		g_autofree char *msg = g_strdup_printf("Couldn't start %s: %s",
