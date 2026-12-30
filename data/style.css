@@ -417,3 +417,16 @@ row.key-warning .keycap {
 .font-sample {
 	color: #8a95a5;
 }
+
+.bar-font-sample {
+	margin-top: 10px;
+	padding: 10px 14px;
+	border-radius: 12px;
+	background-color: #0b0e13;
+	border: 1px solid #1c2430;
+	color: #e8edf3;
+}
+
+row.bar-height-short .subtitle {
+	color: #ff5a5a;
+}

@@ -74,6 +74,10 @@ char *gtkini_get(const char *text, const char *key);
  */
 char *gtkini_set(const char *text, const char *key, const char *value);
 
+/* the same for any [group] of a key file (pdwmbar.conf's [bar], for one) */
+char *ini_get(const char *text, const char *group, const char *key);
+char *ini_set(const char *text, const char *group, const char *key, const char *value);
+
 /*
  * splits a Pango font description such as "Sans 10" or "Metropolis Black, 11" into its
  * family part (malloc'd, may be "") and size; *size is 0 when there is none
