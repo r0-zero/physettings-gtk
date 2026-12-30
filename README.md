@@ -28,6 +28,16 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   stay as they are. Apply keeps the old file as `picom.conf.bak` and asks picom to reload
   (SIGUSR1); Revert reads the file again. With no `picom.conf` yet the page shows picom's
   defaults and Apply creates the file.
+- **Appearance** has what the old Options tab had: the wallpaper, rofi's color scheme and the
+  power menu. A preview of the wallpaper sits on top, with thumbnails of the images in
+  `/usr/share/wallpapers`, `/usr/share/backgrounds`, `~/.local/share/wallpapers` and the Pictures
+  folder (and its `wallpapers` folder); a click on one, or **Choose…** for any jpg or png, sets it
+  through `pOS-setbg`, which also updates the lock screen. The color scheme list comes from
+  `$pOS_CONFIG_DIR/rofi/colors` with a swatch of each scheme's colors; choosing one points
+  `~/.config/rofi/colors.rasi` at it. The power menu's layout (Default or a `type-N` folder), its
+  style (the `style-N` themes of that layout) and whether it asks before shutting down or
+  restarting are the `POWERMENU_*` lines in `phyos.conf`, which `pOS-powermenu` reads each time
+  it opens. Everything here takes effect at once, so this page has no Apply.
 - **ardai** shows whether ardaid is running, whether it is answering, and how many approvals are
   waiting. It asks ardaid over its socket with `{"op":"status"}`.
 - **About** has the version, the source link, and the old physettings tools that have no page
@@ -49,6 +59,11 @@ turns red when it is not running.
 | `~/.config/phyos/pdwm/libdwm-conf.so` | rebuilt on Apply, with `dwm-conf.o`, `dwm-conf.c` and `dwm.h` from `/etc/xdg/pdwm` as pdwmc does |
 | `~/.config/picom/picom.conf` | picom's config, only the Compositor page's settings changed (`~/.config/picom.conf` when only that exists) |
 | `~/.config/picom/picom.conf.bak` | picom.conf as it was before the last Apply |
+| `~/.local/share/bg` | the wallpaper link; `pOS-setbg` changes it (`$XDG_DATA_HOME/bg` when set) |
+| `~/.config/rofi/colors.rasi` | rofi's color scheme, a link into `$pOS_CONFIG_DIR/rofi/colors`; a plain file there is kept as `colors.rasi.bak` |
+| `~/.config/phyos/phyos.conf` | only `POWERMENU_TYPE`, `POWERMENU_STYLE` and `POWERMENU_CONFIRM` are changed, in place; other lines and comments stay |
+| `~/.config/phyos/phyos.conf.bak` | phyos.conf as it was before the last change |
+| `$pOS_CONFIG_DIR/rofi` | read only: the color schemes and power menu themes (`/usr/share/phyos/config` when unset) |
 | `~/.config/phyos/physettings/settings.conf` | the app's own settings (live preview on or off) |
 | `$XDG_RUNTIME_DIR/ardai.sock` | ardaid's socket, read only |
 
@@ -63,9 +78,10 @@ Needs gtk4 and libadwaita 1.5 or newer.
 
 ```sh
 make
-make test          # GTK-free tests for the bar files, the keys file, picom.conf and the ardai status reply
+make test          # GTK-free tests for the bar files, the keys file, picom.conf, phyos.conf and
+                   # the theme links, and the ardai status reply
 ./physettings-gtk
-./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, ardai or about
+./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance, ardai, about
 make install       # PREFIX=/usr by default
 ```
 
@@ -86,6 +102,8 @@ C11, K&R, tabs, 100 columns.
 | `src/keys.c` | reads and writes pdwm's keys file, no GTK |
 | `src/page_picom.c` | compositor page |
 | `src/picom.c` | finds and edits settings in picom.conf in place, no GTK |
+| `src/page_appearance.c` | appearance page: wallpaper thumbnails, rofi colors, power menu |
+| `src/appearance.c` | phyos.conf edits, theme lists, the rofi and wallpaper links, no GTK |
 | `src/page_ardai.c`, `src/ardai.c` | ardai page and the socket watcher shared with the header |
 | `src/ardai_status.c` | socket path and status reply parsing, no GTK |
 | `src/page_about.c` | about page |

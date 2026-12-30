@@ -312,3 +312,31 @@ row.key-warning .keycap {
 	background-color: #07090d;
 	border-radius: 8px;
 }
+
+/* --- appearance --------------------------------------------------------- */
+
+.wallpaper-preview {
+	border-radius: 14px;
+	background-color: #10141b;
+	box-shadow: 0 6px 24px alpha(black, 0.45), 0 0 0 1px alpha(white, 0.06);
+}
+
+.wallpaper-grid > flowboxchild.wallpaper-thumb {
+	padding: 0;
+	border-radius: 10px;
+	border: 2px solid transparent;
+	transition: border-color 180ms ease-out, transform 180ms ease-out;
+}
+
+.wallpaper-grid > flowboxchild.wallpaper-thumb:hover {
+	border-color: alpha(#1e90ff, 0.45);
+}
+
+.wallpaper-grid > flowboxchild.wallpaper-thumb.current {
+	border-color: #1e90ff;
+}
+
+.wallpaper-thumb-picture {
+	border-radius: 8px;
+	background-color: #10141b;
+}
