@@ -246,7 +246,7 @@ fontconf_free(struct fontconf *c)
 	}
 }
 
-/* --- GTK settings.ini and other key files ------------------------------------------------------- */
+/* --- GTK settings.ini and other key files ------------------------------------- */
 
 char *
 gtkini_path(const char *gtkdir)
