@@ -2,7 +2,7 @@
  * powermenu_conf — the settings file of phyos-powermenu, the GTK power menu:
  * $XDG_CONFIG_HOME/phyos/powermenu/powermenu.conf, "key = value" lines.
  *
- * The Appearance page changes a few keys (layout, actions, countdown) in place: the value of
+ * The Appearance page changes a few keys (actions, countdown) in place: the value of
  * the key's last line is replaced, or "key = value" is added at the end, so comments and the
  * user's other keys (commands, select, grab) stay as they were. GTK-free, tested on its own.
  *

@@ -43,35 +43,35 @@ check_toggle(const char *actions, const char *id, int on, const char *want)
 int
 main(void)
 {
-	const char *text = "# my menu\nlayout = card   # small\n  countdown=3\n"
-			   "lock_cmd = i3lock # keeps\nlayout = overlay\n";
+	const char *text = "# my menu\nselect = lock   # small\n  countdown=3\n"
+			   "lock_cmd = i3lock # keeps\nselect = poweroff\n";
 	char *v;
 
-	v = pmconf_get(text, "layout");
-	CHECK(STREQ(v, "overlay"));	/* the last line wins */
+	v = pmconf_get(text, "select");
+	CHECK(STREQ(v, "poweroff"));	/* the last line wins */
 	free(v);
 	v = pmconf_get(text, "countdown");
 	CHECK(STREQ(v, "3"));
 	free(v);
 	CHECK(pmconf_get(text, "actions") == NULL);
 	CHECK(pmconf_get(text, "lay") == NULL);
-	CHECK(pmconf_get(NULL, "layout") == NULL);
-	v = pmconf_get("layoutx = 1\n", "layout");
+	CHECK(pmconf_get(NULL, "select") == NULL);
+	v = pmconf_get("selectx = 1\n", "select");
 	CHECK(v == NULL);
 	free(v);
 
 	/* the value of the last line is replaced in place; everything else stays */
-	check_set(text, "layout", "card",
-		  "# my menu\nlayout = card   # small\n  countdown=3\n"
-		  "lock_cmd = i3lock # keeps\nlayout = card\n");
-	check_set("layout = overlay # big\n", "layout", "card", "layout = card # big\n");
+	check_set(text, "select", "lock",
+		  "# my menu\nselect = lock   # small\n  countdown=3\n"
+		  "lock_cmd = i3lock # keeps\nselect = lock\n");
+	check_set("select = poweroff # big\n", "select", "lock", "select = lock # big\n");
 	check_set(text, "countdown", "0",
-		  "# my menu\nlayout = card   # small\n  countdown=0\n"
-		  "lock_cmd = i3lock # keeps\nlayout = overlay\n");
+		  "# my menu\nselect = lock   # small\n  countdown=0\n"
+		  "lock_cmd = i3lock # keeps\nselect = poweroff\n");
 	/* a missing key goes at the end, after a newline if the file lacks one */
 	check_set("grab = no", "actions", "lock poweroff", "grab = no\nactions = lock poweroff\n");
-	check_set(NULL, "layout", "card", "layout = card\n");
-	check_set("", "layout", "card", "layout = card\n");
+	check_set(NULL, "select", "lock", "select = lock\n");
+	check_set("", "select", "lock", "select = lock\n");
 
 	CHECK(pmconf_has_action("lock logout, suspend", "suspend"));
 	CHECK(!pmconf_has_action("lock logout", "suspend"));

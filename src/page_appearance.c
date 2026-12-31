@@ -4,7 +4,7 @@
  *
  * Power menu: "Menu" picks what pOS-powermenu opens (POWERMENU_ENGINE in phyos.conf): the
  * GTK menu, phyos-powermenu, or rofi. The rofi rows (layout type, style) show for rofi; the
- * GTK rows (look, sleep tile, countdown) show for GTK and are keys in
+ * GTK rows (sleep tile, countdown) show for GTK and are keys in
  * ~/.config/phyos/powermenu/powermenu.conf, changed in place (powermenu_conf.h). Ask before
  * shutting down is POWERMENU_CONFIRM, which both menus read.
  *
@@ -62,7 +62,6 @@ struct page {
 	GtkWidget *engine_row;
 	GtkWidget *type_row;
 	GtkWidget *style_row;
-	GtkWidget *look_row;
 	GtkWidget *sleep_row;
 	GtkWidget *countdown_row;
 	GtkWidget *confirm_row;
@@ -674,7 +673,6 @@ sync_gtk_menu(struct page *pg)
 {
 	g_autofree char *engine = conf_get(pg, PHYCONF_POWERMENU_ENGINE, NULL);
 	g_autofree char *text = pm_text(pg);
-	g_autofree char *layout = pmconf_get(text, "layout");
 	g_autofree char *actions = pmconf_get(text, "actions");
 	g_autofree char *count = pmconf_get(text, "countdown");
 	gboolean installed = gtk_menu_installed();
@@ -686,8 +684,6 @@ sync_gtk_menu(struct page *pg)
 	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->engine_row),
 				    gtk && !installed ? "phyos-powermenu isn't installed, so rofi opens"
 						      : "");
-	adw_combo_row_set_selected(ADW_COMBO_ROW(pg->look_row),
-				   layout && !strcmp(layout, "card") ? 1 : 0);
 	adw_switch_row_set_active(ADW_SWITCH_ROW(pg->sleep_row),
 				  pmconf_has_action(actions ? actions : PMCONF_DEFAULT_ACTIONS,
 						    "suspend"));
@@ -696,7 +692,6 @@ sync_gtk_menu(struct page *pg)
 
 	gtk_widget_set_visible(pg->type_row, !gtk);
 	gtk_widget_set_visible(pg->style_row, !gtk);
-	gtk_widget_set_visible(pg->look_row, gtk);
 	gtk_widget_set_visible(pg->sleep_row, gtk);
 	gtk_widget_set_visible(pg->countdown_row, gtk);
 	gtk_widget_set_sensitive(pg->engine_row, pg->conf_ok);
@@ -718,18 +713,6 @@ on_engine(GObject *row, GParamSpec *pspec, gpointer data)
 		return;
 	sync_power(pg);
 	ps_toast(pg->root, "Power menu changed");
-}
-
-static void
-on_look(GObject *row, GParamSpec *pspec, gpointer data)
-{
-	struct page *pg = data;
-	guint sel = adw_combo_row_get_selected(ADW_COMBO_ROW(row));
-
-	if (pg->syncing || sel == GTK_INVALID_LIST_POSITION)
-		return;
-	if (pm_save(pg, "layout", sel == 1 ? "card" : "overlay"))
-		ps_toast(pg->root, "Power menu changed");
 }
 
 static void
@@ -967,15 +950,6 @@ page_appearance_new(void)
 	}
 	g_signal_connect(pg->engine_row, "notify::selected", G_CALLBACK(on_engine), pg);
 
-	pg->look_row = adw_combo_row_new();
-	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->look_row), "Look");
-	{
-		g_autoptr(GtkStringList) looks = gtk_string_list_new(
-			(const char *const[]){ "Full screen", "Small box", NULL });
-
-		adw_combo_row_set_model(ADW_COMBO_ROW(pg->look_row), G_LIST_MODEL(looks));
-	}
-	g_signal_connect(pg->look_row, "notify::selected", G_CALLBACK(on_look), pg);
 	pg->sleep_row = adw_switch_row_new();
 	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->sleep_row), "Sleep tile");
 	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->sleep_row), "Suspend to RAM");
@@ -1006,7 +980,6 @@ page_appearance_new(void)
 	ADD(power, pg->engine_row);
 	ADD(power, pg->type_row);
 	ADD(power, pg->style_row);
-	ADD(power, pg->look_row);
 	ADD(power, pg->sleep_row);
 	ADD(power, pg->confirm_row);
 	ADD(power, pg->countdown_row);

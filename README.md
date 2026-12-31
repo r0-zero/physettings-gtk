@@ -47,8 +47,8 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   `~/.config/rofi/colors.rasi` at it. **Power menu** picks which menu `pOS-powermenu` opens
   (`POWERMENU_ENGINE` in `phyos.conf`): **phyOS**, the GTK menu
   [phyos-powermenu](https://github.com/r0-zero/phyOS-powermenu) (the default when it is
-  installed), or **Rofi**. For phyOS it sets the look (full screen or a small box), whether
-  there is a Sleep tile and a countdown for the confirmation, as keys in
+  installed), or **Rofi**. For phyOS it sets whether there is a Sleep tile and a countdown
+  for the confirmation, as keys in
   `~/.config/phyos/powermenu/powermenu.conf` (changed in place, the other keys stay). For rofi
   it sets the layout (Default or a `type-N` folder) and its style (the `style-N` themes of that
   layout), the `POWERMENU_TYPE` and `POWERMENU_STYLE` lines. Whether it asks before shutting
