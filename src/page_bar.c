@@ -913,7 +913,11 @@ block_row_new(struct page *pg, size_t i, size_t nactive)
 	g_autofree char *pretty = pretty_name(b->name);
 	g_autofree char *title = g_markup_escape_text(pretty, -1);
 	g_autofree char *sum = row_summary(pg, i);
-	g_autofree char *path = g_strdup_printf("statusbar/%s.cfg", b->name);
+	/* a shipped block's file is copied to the user's folder when it is turned on */
+	g_autofree char *path = b->system
+		? g_strdup_printf("%s/statusbar/%s.cfg (copied to your statusbar folder when it is on)",
+				  pg->bar.sysdir, b->name)
+		: g_strdup_printf("statusbar/%s.cfg", b->name);
 
 	tag(row, b->name);
 	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
@@ -1149,7 +1153,8 @@ load(struct page *pg)
 	pg->changed = FALSE;
 	if (!ok) {
 		g_autofree char *desc = g_strdup_printf(
-			"Block files are read from %s/statusbar, the folder pdwm's dwmblocks uses. "
+			"Block files are read from %s/statusbar, the folder pdwm's dwmblocks uses, "
+			"and from /usr/share/phyos/dwmblocks/statusbar. "
 			"Install phyOS-system-scripts or copy your blocks there.",
 			dir ? dir : "~/.config/phyos/dwmblocks");
 
@@ -1458,8 +1463,8 @@ page_bar_new(void)
 	pg->avail_group = adw_preferences_group_new();
 	adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(pg->avail_group), "Available");
 	adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(pg->avail_group),
-					      "Block files in the statusbar folder that are not "
-					      "in the bar");
+					      "Blocks in your statusbar folder and the ones phyOS "
+					      "ships that are not in the bar");
 
 	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs),
 				 ADW_PREFERENCES_GROUP(preview_group));

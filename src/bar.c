@@ -17,6 +17,7 @@
 
 #define MAIN_CFG "dwmblocks.cfg"
 #define BLOCK_DIR "statusbar"
+#define SYSTEM_DIR "/usr/share/phyos/dwmblocks"
 
 /* --- small helpers ------------------------------------------------------ */
 
@@ -333,7 +334,7 @@ cmp_block_name(const void *a, const void *b)
 }
 
 static void
-push_block(struct bar *bar, const char *name, char *cmd, int interval, int signal)
+push_block(struct bar *bar, const char *name, char *cmd, int interval, int signal, int system)
 {
 	struct bar_block *b;
 
@@ -347,6 +348,7 @@ push_block(struct bar *bar, const char *name, char *cmd, int interval, int signa
 	b->signal = signal;
 	b->active = 0;
 	b->dirty = 0;
+	b->system = system;
 }
 
 static long
@@ -360,11 +362,51 @@ find_block(const struct bar *bar, const char *name)
 	return -1;
 }
 
-/* reads every statusbar/<name>.cfg, sorted by name */
-static int
-load_block_files(struct bar *bar)
+char *
+bar_system_dir(void)
 {
-	char *sdir = path_join(bar->dir, BLOCK_DIR);
+	const char *env = getenv("PHYOS_DWMBLOCKS_SYSTEM_DIR");
+
+	return xstrdup(env && *env ? env : SYSTEM_DIR);
+}
+
+static int
+user_has_file(const struct bar *bar, const char *file)
+{
+	char *sdir = path_join(bar->dir, BLOCK_DIR), *path = path_join(sdir, file);
+	int r = access(path, F_OK) == 0;
+
+	free(path);
+	free(sdir);
+	return r;
+}
+
+/* mkdir -p */
+static int
+make_dirs(const char *dir)
+{
+	char *p = xstrdup(dir), *s;
+	int r = 0;
+
+	for (s = p + 1; *s && r == 0; s++) {
+		if (*s != '/')
+			continue;
+		*s = '\0';
+		if (mkdir(p, 0755) != 0 && errno != EEXIST)
+			r = -1;
+		*s = '/';
+	}
+	if (r == 0 && mkdir(p, 0755) != 0 && errno != EEXIST)
+		r = -1;
+	free(p);
+	return r;
+}
+
+/* reads every <dir>/statusbar/<name>.cfg whose name is not listed yet */
+static int
+load_block_files(struct bar *bar, const char *dir, int system)
+{
+	char *sdir = path_join(dir, BLOCK_DIR);
 	DIR *d = opendir(sdir);
 	struct dirent *e;
 
@@ -382,23 +424,29 @@ load_block_files(struct bar *bar)
 
 		if (n <= 4 || strcmp(e->d_name + n - 4, ".cfg") != 0 || e->d_name[0] == '.')
 			continue;
+		name = strndup(e->d_name, n - 4);
+		if (!name)
+			abort();
+		if (find_block(bar, name) >= 0 || (system && user_has_file(bar, e->d_name))) {
+			/* the user's own file wins over the shipped one, even one that does
+			 * not parse: saving must never overwrite it with the shipped text */
+			free(name);
+			continue;
+		}
 		path = path_join(sdir, e->d_name);
 		text = read_file(path);
 		free(path);
-		if (!text)
-			continue;
-		if (bar_parse_block(text, &cmd, &interval, &signal) == 0) {
-			name = strndup(e->d_name, n - 4);
-			if (!name)
-				abort();
-			push_block(bar, name, cmd, interval, signal);
+		if (!text) {
 			free(name);
+			continue;
 		}
+		if (bar_parse_block(text, &cmd, &interval, &signal) == 0)
+			push_block(bar, name, cmd, interval, signal, system);
+		free(name);
 		free(text);
 	}
 	closedir(d);
 	free(sdir);
-	qsort(bar->blocks, bar->len, sizeof(*bar->blocks), cmp_block_name);
 	return 0;
 }
 
@@ -467,15 +515,19 @@ load_main_cfg(struct bar *bar)
 int
 bar_load(struct bar *bar, const char *dir)
 {
+	int user, e;
+
 	memset(bar, 0, sizeof(*bar));
 	bar->dir = xstrdup(dir);
-	if (load_block_files(bar) != 0) {
-		int e = errno;
-
+	bar->sysdir = bar_system_dir();
+	user = load_block_files(bar, bar->dir, 0);
+	e = errno;
+	if (load_block_files(bar, bar->sysdir, 1) != 0 && user != 0) {
 		bar_free(bar);
 		errno = e;
 		return -1;
 	}
+	qsort(bar->blocks, bar->len, sizeof(*bar->blocks), cmp_block_name);
 	load_main_cfg(bar);
 	return 0;
 }
@@ -494,6 +546,7 @@ bar_free(struct bar *bar)
 	free(bar->blocks);
 	free(bar->missing);
 	free(bar->dir);
+	free(bar->sysdir);
 	memset(bar, 0, sizeof(*bar));
 }
 
@@ -606,12 +659,16 @@ bar_save(struct bar *bar)
 	size_t i;
 	int ret = -1;
 
+	/* a fresh home may have no folder yet when every block comes from the system one */
+	if (make_dirs(sdir) != 0)
+		goto out;
 	for (i = 0; i < bar->len; i++) {
 		struct bar_block *b = &bar->blocks[i];
 		char *file, *path;
 		int r;
 
-		if (!b->dirty)
+		/* dwmblocks reads only the user's folder: copy shipped blocks that are on */
+		if (!b->dirty && !(b->active && b->system))
 			continue;
 		file = malloc(strlen(b->name) + 5);
 		if (!file)
@@ -626,6 +683,7 @@ bar_save(struct bar *bar)
 		if (r != 0)
 			goto out;
 		b->dirty = 0;
+		b->system = 0;
 	}
 
 	old = read_file(main_path);

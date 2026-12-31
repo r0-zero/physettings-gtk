@@ -229,12 +229,75 @@ test_inline_and_missing_dir(void)
 	CHECK(bar.blocks[0].active && !strcmp(bar.blocks[0].name, "pOS-clock"));
 	bar_free(&bar);
 
+	setenv("PHYOS_DWMBLOCKS_SYSTEM_DIR", "/nonexistent/system", 1);
 	CHECK(bar_load(&bar, "/nonexistent/physettings") == -1);
+}
+
+/* blocks shipped in the system folder are listed and copied to the user's when on */
+static void
+test_system_blocks(void)
+{
+	char sys[] = "/tmp/physettings-sys-XXXXXX", dir[] = "/tmp/physettings-test-XXXXXX";
+	char ssub[512], fresh[600], path[700];
+	struct bar bar;
+	long gpu;
+	size_t i;
+	char *text;
+
+	make_layout(sys);
+	snprintf(ssub, sizeof(ssub), "%s/statusbar", sys);
+	put(ssub, "pOS-clock.cfg", "{ cmd = \"pOS-clock\"; interval = 60; signal = 1; }\n");
+	put(ssub, "pOS-gpu.cfg", "{ cmd = \"pOS-gpu\"; interval = 5; signal = 12; }\n");
+	put(ssub, "pOS-odd.cfg", "{ cmd = \"pOS-odd\"; interval = 5; signal = 0; }\n");
+	setenv("PHYOS_DWMBLOCKS_SYSTEM_DIR", sys, 1);
+
+	make_layout(dir);
+	put(dir, "statusbar/pOS-clock.cfg", "{ cmd = \"pOS-clock\"; interval = 30; signal = 1; }\n");
+	put(dir, "statusbar/pOS-odd.cfg", "my own odd file\n"); /* does not parse */
+	put(dir, "dwmblocks.cfg",
+	    "blocks = (\n@include \"statusbar/pOS-clock.cfg\",\n"
+	    "@include \"statusbar/pOS-gpu.cfg\"\n);\n");
+	CHECK(bar_load(&bar, dir) == 0);
+	CHECK(bar.len == 5); /* the user's four + pOS-gpu; pOS-odd and broken stay the user's */
+	CHECK(bar.nmissing == 0);
+	CHECK(!strcmp(bar.blocks[0].name, "pOS-clock") && bar.blocks[0].interval == 30 &&
+	      !bar.blocks[0].system && bar.blocks[0].active);
+	gpu = -1;
+	for (i = 0; i < bar.len; i++)
+		if (!strcmp(bar.blocks[i].name, "pOS-gpu"))
+			gpu = (long)i;
+	CHECK(gpu >= 0 && bar.blocks[gpu].system && bar.blocks[gpu].active);
+	CHECK(get(dir, "statusbar/pOS-gpu.cfg") == NULL);
+	CHECK(bar_save(&bar) == 0);
+	text = get(dir, "statusbar/pOS-gpu.cfg");
+	CHECK(text && strstr(text, "pOS-gpu") && strstr(text, "signal = 12;"));
+	text = get(dir, "statusbar/pOS-odd.cfg");
+	CHECK(text && !strcmp(text, "my own odd file\n"));
+	bar_free(&bar);
+
+	/* a fresh home: no folder of its own at all */
+	snprintf(fresh, sizeof(fresh), "%s/home/.config/phyos/dwmblocks", dir);
+	CHECK(bar_load(&bar, fresh) == 0);
+	CHECK(bar.len == 6 && bar_active_count(&bar) == 0);
+	for (i = 0; i < bar.len; i++)
+		if (!strcmp(bar.blocks[i].name, "pOS-clock"))
+			bar_set_active(&bar, i, 1);
+	CHECK(bar_save(&bar) == 0);
+	snprintf(path, sizeof(path), "%s/statusbar", fresh);
+	text = get(path, "pOS-clock.cfg");
+	CHECK(text && strstr(text, "interval = 60;"));
+	CHECK(get(path, "pOS-gpu.cfg") == NULL); /* only blocks that are on are copied */
+	text = get(fresh, "dwmblocks.cfg");
+	CHECK(text && strstr(text, "@include \"statusbar/pOS-clock.cfg\""));
+	bar_free(&bar);
+	setenv("PHYOS_DWMBLOCKS_SYSTEM_DIR", "/nonexistent/system", 1);
 }
 
 int
 main(void)
 {
+	/* the PC running the tests may have phyOS's own block files */
+	setenv("PHYOS_DWMBLOCKS_SYSTEM_DIR", "/nonexistent/system", 1);
 	test_parse_block();
 	test_format_round_trip();
 	test_load();
@@ -242,6 +305,7 @@ main(void)
 	test_set_active();
 	test_save();
 	test_inline_and_missing_dir();
+	test_system_blocks();
 	if (failures) {
 		fprintf(stderr, "test_bar: %d failure(s)\n", failures);
 		return 1;
