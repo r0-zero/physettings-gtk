@@ -13,6 +13,7 @@
 		<file alias="ps-fonts-symbolic.svg">icons/ps-fonts-symbolic.svg</file>
 		<file alias="ps-appearance-symbolic.svg">icons/ps-appearance-symbolic.svg</file>
 		<file alias="ps-plymouth-symbolic.svg">icons/ps-plymouth-symbolic.svg</file>
+		<file alias="ps-grub-symbolic.svg">icons/ps-grub-symbolic.svg</file>
 		<file alias="ps-ardai-symbolic.svg">icons/ps-ardai-symbolic.svg</file>
 		<file alias="ps-automation-symbolic.svg">icons/ps-automation-symbolic.svg</file>
 		<file alias="ps-about-symbolic.svg">icons/ps-about-symbolic.svg</file>

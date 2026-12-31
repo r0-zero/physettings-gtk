@@ -18,7 +18,7 @@
 #include "page_fonts.h"
 #include "page_keys.h"
 #include "page_picom.h"
-#include "page_plymouth.h"
+#include "page_boot.h"
 
 #define TRANSITION_MS 220
 
@@ -35,7 +35,7 @@ static const struct page_def pages[] = {
 	{ "picom", "Compositor", "ps-picom-symbolic", page_picom_new },
 	{ "appearance", "Appearance", "ps-appearance-symbolic", page_appearance_new },
 	{ "fonts", "Fonts", "ps-fonts-symbolic", page_fonts_new },
-	{ "plymouth", "Boot splash", "ps-plymouth-symbolic", page_plymouth_new },
+	{ "plymouth", "Boot", "ps-plymouth-symbolic", page_boot_new },
 	{ "ardai", "ardai", "ps-ardai-symbolic", page_ardai_new },
 	{ "automation", "Automation", "ps-automation-symbolic", page_automation_new },
 	{ "about", "About", "ps-about-symbolic", page_about_new },
