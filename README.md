@@ -113,6 +113,7 @@ turns red when it is not running.
 | `~/.config/phyos/dwmblocks/dwmblocks.cfg` | the bar's block list, rewritten on Apply |
 | `~/.config/phyos/dwmblocks/dwmblocks.cfg.bak` | the list as it was before the last Apply |
 | `~/.config/phyos/dwmblocks/statusbar/*.cfg` | one file per block, rewritten only when edited |
+| `/usr/share/phyos/dwmblocks/statusbar/*.cfg` | blocks phyOS ships (read only); one that is turned on or edited is copied to the folder above, and a file there with the same name wins |
 | `~/.config/phyos/pdwmbar/style.css` | only physettings' marked bar font block, on Apply; the old file is kept as `style.css.bak` |
 | `~/.config/phyos/pdwmbar/pdwmbar.conf` | only `height=` in `[bar]`, on Apply when it changed; the old file is kept as `pdwmbar.conf.bak` |
 | `~/.config/phyos/pdwm/keys` | pdwm's key bindings, rewritten on Apply (comments are kept) |
