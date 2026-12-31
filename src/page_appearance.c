@@ -73,6 +73,7 @@ struct page {
 	GFileMonitor *conf_monitor;
 	gint64 saved_at;
 	guint reload_id;
+	guint sync_id;
 
 	char *cfgdir;
 	gboolean syncing;
@@ -541,8 +542,32 @@ sync_power(struct page *pg)
 	sync_gtk_menu(pg);
 }
 
+static gboolean
+sync_idle(gpointer data)
+{
+	struct page *pg = data;
+
+	pg->sync_id = 0;
+	sync_power(pg);
+	return G_SOURCE_REMOVE;
+}
+
+/*
+ * sync_power gives the layout and style rows new models. A row's handler runs while that
+ * row's dropdown is still emitting the selection change, and replacing its model there frees
+ * the selection the dropdown is still using (the crash on picking a layout). So the handlers
+ * only queue the sync, and it runs once the emission is over.
+ */
 static void
-load_conf(struct page *pg)
+queue_sync(struct page *pg)
+{
+	if (!pg->sync_id)
+		pg->sync_id = g_idle_add(sync_idle, pg);
+}
+
+/* reads phyos.conf again; the caller syncs the rows */
+static void
+read_conf(struct page *pg)
 {
 	g_autofree char *path = NULL;
 
@@ -558,6 +583,12 @@ load_conf(struct page *pg)
 
 		ps_toast(pg->root, msg);
 	}
+}
+
+static void
+load_conf(struct page *pg)
+{
+	read_conf(pg);
 	sync_power(pg);
 }
 
@@ -573,7 +604,8 @@ save_key(struct page *pg, const char *key, const char *value)
 						       g_strerror(errno));
 
 		ps_toast(pg->root, msg);
-		load_conf(pg);
+		read_conf(pg);
+		queue_sync(pg);
 		return FALSE;
 	}
 	return TRUE;
@@ -588,9 +620,21 @@ on_type(GObject *row, GParamSpec *pspec, gpointer data)
 	g_autofree char *style = NULL;
 	char **styles;
 
-	if (pg->syncing || sel == GTK_INVALID_LIST_POSITION || sel >= strv_len(pg->types))
+	/* while a sync is queued the rows still show the old lists: wait for it */
+	if (pg->syncing || pg->sync_id || sel == GTK_INVALID_LIST_POSITION ||
+	    sel >= strv_len(pg->types))
 		return;
 	type = pg->types[sel];
+	/*
+	 * a combo row can report its selection again after sync_power gave it a new model;
+	 * saving and syncing on that report would start over, so only a real change is saved
+	 */
+	{
+		g_autofree char *cur = conf_get(pg, PHYCONF_POWERMENU_TYPE, "Default");
+
+		if (!strcmp(cur, type))
+			return;
+	}
 	if (!save_key(pg, PHYCONF_POWERMENU_TYPE, type))
 		return;
 	/* each type has its own styles: keep the style if the new one has it, or take its first */
@@ -599,7 +643,7 @@ on_type(GObject *row, GParamSpec *pspec, gpointer data)
 	if (styles[0] && strv_index(styles, style) < 0)
 		save_key(pg, PHYCONF_POWERMENU_STYLE, styles[0]);
 	strv_free(styles);
-	sync_power(pg);
+	queue_sync(pg);
 	ps_toast(pg->root, "Power menu changed");
 }
 
@@ -609,8 +653,16 @@ on_style(GObject *row, GParamSpec *pspec, gpointer data)
 	struct page *pg = data;
 	guint sel = adw_combo_row_get_selected(ADW_COMBO_ROW(row));
 
-	if (pg->syncing || sel == GTK_INVALID_LIST_POSITION || sel >= strv_len(pg->styles))
+	if (pg->syncing || pg->sync_id || sel == GTK_INVALID_LIST_POSITION ||
+	    sel >= strv_len(pg->styles))
 		return;
+	{
+		/* only a real change, see on_type */
+		g_autofree char *cur = conf_get(pg, PHYCONF_POWERMENU_STYLE, NULL);
+
+		if (cur && !strcmp(cur, pg->styles[sel]))
+			return;
+	}
 	if (save_key(pg, PHYCONF_POWERMENU_STYLE, pg->styles[sel]))
 		ps_toast(pg->root, "Power menu changed");
 }
@@ -707,11 +759,18 @@ on_engine(GObject *row, GParamSpec *pspec, gpointer data)
 	struct page *pg = data;
 	guint sel = adw_combo_row_get_selected(ADW_COMBO_ROW(row));
 
-	if (pg->syncing || sel == GTK_INVALID_LIST_POSITION)
+	if (pg->syncing || pg->sync_id || sel == GTK_INVALID_LIST_POSITION)
 		return;
+	{
+		/* only a real change, see on_type */
+		g_autofree char *cur = conf_get(pg, PHYCONF_POWERMENU_ENGINE, NULL);
+
+		if (cur && !strcmp(cur, sel == 0 ? "gtk" : "rofi"))
+			return;
+	}
 	if (!save_key(pg, PHYCONF_POWERMENU_ENGINE, sel == 0 ? "gtk" : "rofi"))
 		return;
-	sync_power(pg);
+	queue_sync(pg);
 	ps_toast(pg->root, "Power menu changed");
 }
 
@@ -889,6 +948,7 @@ page_free(gpointer data)
 	g_cancellable_cancel(pg->cancel);
 	g_clear_object(&pg->cancel);
 	g_clear_handle_id(&pg->reload_id, g_source_remove);
+	g_clear_handle_id(&pg->sync_id, g_source_remove);
 	if (pg->conf_monitor)
 		g_signal_handlers_disconnect_by_data(pg->conf_monitor, pg);
 	g_clear_object(&pg->conf_monitor);
