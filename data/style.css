@@ -227,6 +227,11 @@ row.dragging {
 
 /* --- boot splash ------------------------------------------------------- */
 
+/* the Splash and Boot menu tabs above the Boot page */
+.boot-tabs {
+	margin: 10px 12px 2px 12px;
+}
+
 .ply-hero {
 	padding: 6px 0 4px 0;
 }

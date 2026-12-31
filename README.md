@@ -62,8 +62,8 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   It starts off when `gtk-font-name` names another font, so that font stays until you turn it
   on. Apps opened after Apply use the new fonts; this window switches at once. No font cache
   needs rebuilding, since only the configuration changes.
-- **Boot splash** picks the plymouth theme phyOS shows while it boots and while it asks for the
-  disk password. Each theme in `/usr/share/plymouth/themes` is listed with a sketch of how it
+- **Boot** has two tabs. **Splash** picks the plymouth theme phyOS shows while it boots and
+  while it asks for the disk password. Each theme in `/usr/share/plymouth/themes` is listed with a sketch of how it
   looks, drawn from its own images (a preview image when it ships one, otherwise its background
   and logo). Picking one only marks it; **Apply** asks first, then runs
   `plymouth-set-default-theme THEME && mkinitcpio -P` as root, because the splash lives in the
@@ -72,6 +72,17 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   `pkexec` when there is no askpass helper. If mkinitcpio fails, its output is shown. Below the
   list, **Boot setup** says whether the plymouth hook is in `HOOKS`, whether the kernel command
   line has `splash`, and offers **Rebuild** when the initramfs is older than the theme setting.
+
+  **Boot menu** picks the GRUB theme of the menu shown before that. It lists every folder with a
+  `theme.txt` in `/boot/grub/themes` (where the phyOS-grub-*-theme packages install) and
+  `/usr/share/grub/themes`, each with the `preview.png` the theme ships, or its background when
+  it has none, plus **Plain menu**, GRUB's own text menu. **Apply** asks first, then as root
+  sets `GRUB_THEME="PATH/theme.txt"` in `/etc/default/grub` (or comments the line out for the
+  plain menu; other lines and comments stay) and runs `grub-mkconfig -o /boot/grub/grub.cfg`,
+  the same root path as Splash. grub-mkconfig reads the `/etc/grub.d` scripts phyOS-sysconf's
+  `phyOS-grub-conf` hook has already patched, so the quiet boot entries stay. **Boot menu
+  setup** warns when a theme can't show (`GRUB_TERMINAL_OUTPUT=console`, a hidden menu, a
+  timeout of 0) and offers **Write** when grub.cfg is older than `/etc/default/grub`.
 - **ardai** shows whether ardaid is running, whether it is answering, and how many approvals are
   waiting. It asks ardaid over its socket with `{"op":"status"}`.
 - **Automation** turns ardai's service watchdog and scheduled jobs on and off and edits them
@@ -89,7 +100,7 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   ardai or an editor changed a file while you were editing, Apply writes nothing and asks you
   to Revert first.
 - **About** has the version, the source link, and the old physettings tools that have no page
-  here yet (GRUB theme, SDDM theme, and pdwmc for window rules, mouse buttons and the look).
+  here yet (SDDM theme, and pdwmc for window rules, mouse buttons and the look).
 
 The ardai button at the top right of every page opens the Mod+A window (`ardai-popup`); so does
 **Ctrl+Space** anywhere in the app. Its dot is blue while ardaid runs, pulses while it answers and
@@ -119,6 +130,8 @@ turns red when it is not running.
 | `/etc/plymouth/plymouthd.conf` | `Theme=` in `[Daemon]`, read here and set as root through `plymouth-set-default-theme` on Apply (`/usr/share/plymouth/plymouthd.defaults` when it sets none) |
 | `/usr/share/plymouth/themes` | read only: the installed plymouth themes and their images |
 | `/etc/mkinitcpio.conf`, `/etc/mkinitcpio.conf.d/*.conf`, `/boot/initramfs-*.img`, `/proc/cmdline` | read only: the Boot setup checks; Apply and Rebuild run `mkinitcpio -P` as root |
+| `/etc/default/grub` | `GRUB_THEME=`, read here and set (or commented out) as root on the Boot menu tab's Apply, which also runs `grub-mkconfig`; the other lines are read for the setup checks |
+| `/boot/grub/themes`, `/usr/share/grub/themes`, `/boot/grub/grub.cfg` | read only: the installed GRUB themes and their images; grub.cfg's age for the Write check |
 | `~/.config/phyos/physettings/settings.conf` | the app's own settings (live preview on or off) |
 | `~/.config/phyos/ardai/ardai.conf` | only its `watch_unit`, `watch_interval` and `watch_max_restarts` lines, changed in place on Apply; `local_model` names are read for the job model list |
 | `~/.config/phyos/ardai/jobs.conf` | ardai's scheduled jobs, changed in place on Apply |
@@ -137,7 +150,7 @@ Needs gtk4, libadwaita 1.5 or newer, and fontconfig.
 ```sh
 make
 make test          # GTK-free tests for the bar files, the keys file, picom.conf, phyos.conf and
-                   # the theme links, plymouth's themes and boot checks, ardai's watchdog
+                   # the theme links, plymouth's themes and boot checks, GRUB's themes and /etc/default/grub, ardai's watchdog
                    # lines and jobs.conf, ardaid's replies, the fonts file, settings.ini and
                    # pdwmbar's font block
 ./physettings-gtk
@@ -169,7 +182,10 @@ C11, K&R, tabs, 100 columns.
 | `src/fontlist.c` | installed font families and the font picker's list rows, shared by two pages |
 | `src/barfont.c` | pdwmbar's font block in its style.css and its height, no GTK |
 | `src/fonts.c` | physettings' fontconfig file and `gtk-font-name` in settings.ini, no GTK |
-| `src/page_plymouth.c` | boot splash page: theme list, previews, the root Apply and Rebuild |
+| `src/page_boot.c` | boot page: the Splash and Boot menu tabs |
+| `src/page_plymouth.c` | Splash tab: theme list, previews, the root Apply and Rebuild |
+| `src/page_grub.c` | Boot menu tab: GRUB theme list, previews, the root Apply and Write |
+| `src/grub.c` | GRUB themes, /etc/default/grub, the menu checks and the root script, no GTK |
 | `src/plymouth.c` | plymouth themes, plymouthd.conf, mkinitcpio HOOKS and the boot checks, no GTK |
 | `src/page_ardai.c`, `src/ardai.c` | ardai page and the socket watcher shared with the header |
 | `src/ardai_status.c` | socket path and the status, units, jobs and job_run replies, no GTK |

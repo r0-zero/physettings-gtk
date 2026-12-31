@@ -22,7 +22,6 @@ struct tool {
 };
 
 static const struct tool tools[] = {
-	{ "GRUB theme", "Pick the boot menu theme", "pOS-grub-choose-theme", 1 },
 	{ "SDDM theme", "Pick the login screen theme", "pOS-sddm-choose-theme", 1 },
 	{ "pdwm control center", "Window rules, mouse buttons and look for pdwm", "pdwmc", 0 },
 };
