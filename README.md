@@ -44,10 +44,16 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   folder (and its `wallpapers` folder); a click on one, or **Choose…** for any jpg or png, sets it
   through `pOS-setbg`, which also updates the lock screen. The color scheme list comes from
   `$pOS_CONFIG_DIR/rofi/colors` with a swatch of each scheme's colors; choosing one points
-  `~/.config/rofi/colors.rasi` at it. The power menu's layout (Default or a `type-N` folder), its
-  style (the `style-N` themes of that layout) and whether it asks before shutting down or
-  restarting are the `POWERMENU_*` lines in `phyos.conf`, which `pOS-powermenu` reads each time
-  it opens. Everything here takes effect at once, so this page has no Apply.
+  `~/.config/rofi/colors.rasi` at it. **Power menu** picks which menu `pOS-powermenu` opens
+  (`POWERMENU_ENGINE` in `phyos.conf`): **phyOS**, the GTK menu
+  [phyos-powermenu](https://github.com/r0-zero/phyOS-powermenu) (the default when it is
+  installed), or **Rofi**. For phyOS it sets the look (full screen or a small box), whether
+  there is a Sleep tile and a countdown for the confirmation, as keys in
+  `~/.config/phyos/powermenu/powermenu.conf` (changed in place, the other keys stay). For rofi
+  it sets the layout (Default or a `type-N` folder) and its style (the `style-N` themes of that
+  layout), the `POWERMENU_TYPE` and `POWERMENU_STYLE` lines. Whether it asks before shutting
+  down or restarting (and, in the phyOS menu, logging out) is `POWERMENU_CONFIRM`, which both
+  read each time they open. Everything here takes effect at once, so this page has no Apply.
 - **Fonts** picks the default sans-serif, serif, monospace and emoji fonts. Each row lists the
   installed fonts that fit (fontconfig's list), each drawn in its own face, with search; a
   preview at the top shows sample text in the fonts picked before anything is saved, and each

@@ -13,7 +13,7 @@ OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_
       build/page_appearance.o build/page_fonts.o build/page_plymouth.o build/page_ardai.o build/page_automation.o \
       build/page_about.o build/page_boot.o build/page_grub.o \
       build/ardai.o build/bar.o build/keys.o build/picom.o build/appearance.o build/fonts.o build/fontlist.o build/barfont.o build/plymouth.o build/grub.o \
-      build/ardai_status.o build/ardai_watch.o build/ardai_jobs.o build/conffile.o \
+      build/ardai_status.o build/ardai_watch.o build/ardai_jobs.o build/conffile.o build/powermenu_conf.o \
       build/resources.o
 RES_XML = data/physettings-gtk.gresource.xml
 RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
@@ -21,7 +21,7 @@ RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependenci
 # GTK-free parts, tested without a display
 TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_picom tests/bin/test_appearance \
 	tests/bin/test_plymouth tests/bin/test_grub tests/bin/test_ardai_status tests/bin/test_ardai_watch \
-	tests/bin/test_ardai_jobs tests/bin/test_fonts tests/bin/test_barfont
+	tests/bin/test_ardai_jobs tests/bin/test_fonts tests/bin/test_barfont tests/bin/test_powermenu_conf
 
 all: $(BIN)
 
@@ -87,6 +87,12 @@ tests/bin/test_barfont: tests/test_barfont.c src/barfont.c src/barfont.h src/fon
 		src/conffile.c src/conffile.h
 	@mkdir -p tests/bin
 	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_barfont.c src/barfont.c src/fonts.c \
+		src/conffile.c
+
+tests/bin/test_powermenu_conf: tests/test_powermenu_conf.c src/powermenu_conf.c src/powermenu_conf.h \
+		src/conffile.c src/conffile.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_powermenu_conf.c src/powermenu_conf.c \
 		src/conffile.c
 
 test: $(TESTS)

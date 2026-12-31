@@ -2,6 +2,12 @@
  * page_appearance — wallpaper, rofi colors and the power menu. It replaces the old
  * physettings Options tab.
  *
+ * Power menu: "Menu" picks what pOS-powermenu opens (POWERMENU_ENGINE in phyos.conf): the
+ * GTK menu, phyos-powermenu, or rofi. The rofi rows (layout type, style) show for rofi; the
+ * GTK rows (look, sleep tile, countdown) show for GTK and are keys in
+ * ~/.config/phyos/powermenu/powermenu.conf, changed in place (powermenu_conf.h). Ask before
+ * shutting down is POWERMENU_CONFIRM, which both menus read.
+ *
  * Every choice here takes effect at once, like the old tab: the wallpaper goes through
  * pOS-setbg (which also updates the lock screen), the rofi color scheme is the
  * ~/.config/rofi/colors.rasi link, and the power menu settings are lines in phyos.conf that
@@ -19,6 +25,8 @@
 #include <sys/stat.h>
 
 #include "appearance.h"
+#include "conffile.h"
+#include "powermenu_conf.h"
 #include "window.h"
 
 #define SELF_WRITE_US (1500 * G_USEC_PER_SEC / 1000)
@@ -51,9 +59,14 @@ struct page {
 	size_t ncolors;
 
 	/* power menu */
+	GtkWidget *engine_row;
 	GtkWidget *type_row;
 	GtkWidget *style_row;
+	GtkWidget *look_row;
+	GtkWidget *sleep_row;
+	GtkWidget *countdown_row;
 	GtkWidget *confirm_row;
+	char *pm_path;          /* powermenu.conf of the GTK menu */
 	char **types;
 	char **styles;
 	struct phyconf conf;
@@ -494,6 +507,8 @@ fill_combo(GtkWidget *row, char ***names, const char *cur)
 	adw_combo_row_set_selected(ADW_COMBO_ROW(row), idx < 0 ? 0 : (guint)idx);
 }
 
+static void sync_gtk_menu(struct page *pg);
+
 static void
 sync_power(struct page *pg)
 {
@@ -524,6 +539,7 @@ sync_power(struct page *pg)
 	gtk_widget_set_sensitive(pg->style_row, pg->conf_ok && !is_default &&
 						strv_len(pg->styles) > 0);
 	gtk_widget_set_sensitive(pg->confirm_row, pg->conf_ok);
+	sync_gtk_menu(pg);
 }
 
 static void
@@ -609,6 +625,139 @@ on_confirm(GObject *row, GParamSpec *pspec, gpointer data)
 		return;
 	save_key(pg, PHYCONF_POWERMENU_CONFIRM,
 		 adw_switch_row_get_active(ADW_SWITCH_ROW(row)) ? "true" : "false");
+	gtk_widget_set_sensitive(pg->countdown_row,
+				 adw_switch_row_get_active(ADW_SWITCH_ROW(row)));
+}
+
+/* --- the GTK power menu (phyos-powermenu) ---------------------------------------- */
+
+static gboolean
+gtk_menu_installed(void)
+{
+	g_autofree char *prog = g_find_program_in_path("phyos-powermenu");
+
+	return prog != NULL;
+}
+
+/* powermenu.conf as text, "" when there is none yet; the caller frees it */
+static char *
+pm_text(struct page *pg)
+{
+	char *t = pg->pm_path ? conffile_read(pg->pm_path) : NULL;
+
+	return t ? t : conffile_xstrdup("");
+}
+
+/* sets key in powermenu.conf and saves it; FALSE (after a toast) when it can't be written */
+static gboolean
+pm_save(struct page *pg, const char *key, const char *value)
+{
+	g_autofree char *old = NULL, *text = NULL;
+
+	if (!pg->pm_path)
+		return FALSE;
+	old = pm_text(pg);
+	text = pmconf_set(old, key, value);
+	if (conffile_save(pg->pm_path, text, NULL, 0644) != 0) {
+		g_autofree char *msg = g_strdup_printf("Couldn't save powermenu.conf: %s",
+						       g_strerror(errno));
+
+		ps_toast(pg->root, msg);
+		return FALSE;
+	}
+	return TRUE;
+}
+
+/* shows the rows of the menu pOS-powermenu opens, and the GTK menu's settings */
+static void
+sync_gtk_menu(struct page *pg)
+{
+	g_autofree char *engine = conf_get(pg, PHYCONF_POWERMENU_ENGINE, NULL);
+	g_autofree char *text = pm_text(pg);
+	g_autofree char *layout = pmconf_get(text, "layout");
+	g_autofree char *actions = pmconf_get(text, "actions");
+	g_autofree char *count = pmconf_get(text, "countdown");
+	gboolean installed = gtk_menu_installed();
+	gboolean gtk = pmconf_engine_is_gtk(engine, installed);
+	gboolean confirm = adw_switch_row_get_active(ADW_SWITCH_ROW(pg->confirm_row));
+
+	pg->syncing = TRUE;
+	adw_combo_row_set_selected(ADW_COMBO_ROW(pg->engine_row), gtk ? 0 : 1);
+	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->engine_row),
+				    gtk && !installed ? "phyos-powermenu isn't installed, so rofi opens"
+						      : "");
+	adw_combo_row_set_selected(ADW_COMBO_ROW(pg->look_row),
+				   layout && !strcmp(layout, "card") ? 1 : 0);
+	adw_switch_row_set_active(ADW_SWITCH_ROW(pg->sleep_row),
+				  pmconf_has_action(actions ? actions : PMCONF_DEFAULT_ACTIONS,
+						    "suspend"));
+	adw_spin_row_set_value(ADW_SPIN_ROW(pg->countdown_row), count ? atoi(count) : 0);
+	pg->syncing = FALSE;
+
+	gtk_widget_set_visible(pg->type_row, !gtk);
+	gtk_widget_set_visible(pg->style_row, !gtk);
+	gtk_widget_set_visible(pg->look_row, gtk);
+	gtk_widget_set_visible(pg->sleep_row, gtk);
+	gtk_widget_set_visible(pg->countdown_row, gtk);
+	gtk_widget_set_sensitive(pg->engine_row, pg->conf_ok);
+	gtk_widget_set_sensitive(pg->countdown_row, confirm);
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->confirm_row),
+				      gtk ? "Ask before shutting down, restarting or logging out"
+					  : "Ask before shutting down or restarting");
+}
+
+static void
+on_engine(GObject *row, GParamSpec *pspec, gpointer data)
+{
+	struct page *pg = data;
+	guint sel = adw_combo_row_get_selected(ADW_COMBO_ROW(row));
+
+	if (pg->syncing || sel == GTK_INVALID_LIST_POSITION)
+		return;
+	if (!save_key(pg, PHYCONF_POWERMENU_ENGINE, sel == 0 ? "gtk" : "rofi"))
+		return;
+	sync_power(pg);
+	ps_toast(pg->root, "Power menu changed");
+}
+
+static void
+on_look(GObject *row, GParamSpec *pspec, gpointer data)
+{
+	struct page *pg = data;
+	guint sel = adw_combo_row_get_selected(ADW_COMBO_ROW(row));
+
+	if (pg->syncing || sel == GTK_INVALID_LIST_POSITION)
+		return;
+	if (pm_save(pg, "layout", sel == 1 ? "card" : "overlay"))
+		ps_toast(pg->root, "Power menu changed");
+}
+
+static void
+on_sleep(GObject *row, GParamSpec *pspec, gpointer data)
+{
+	struct page *pg = data;
+	g_autofree char *text = NULL, *actions = NULL, *next = NULL;
+
+	if (pg->syncing)
+		return;
+	text = pm_text(pg);
+	actions = pmconf_get(text, "actions");
+	next = pmconf_toggle_action(actions ? actions : PMCONF_DEFAULT_ACTIONS, "suspend",
+				    adw_switch_row_get_active(ADW_SWITCH_ROW(row)));
+	if (!pm_save(pg, "actions", next))
+		sync_gtk_menu(pg);
+}
+
+static void
+on_countdown(GObject *row, GParamSpec *pspec, gpointer data)
+{
+	struct page *pg = data;
+	char v[16];
+
+	if (pg->syncing)
+		return;
+	g_snprintf(v, sizeof v, "%d", (int)adw_spin_row_get_value(ADW_SPIN_ROW(row)));
+	pm_save(pg, "countdown", v);
 }
 
 static void
@@ -769,6 +918,7 @@ page_free(gpointer data)
 	free(pg->wall_cur);
 	free(pg->rofi_link);
 	free(pg->cfgdir);
+	free(pg->pm_path);
 	g_free(pg);
 }
 
@@ -782,6 +932,7 @@ page_appearance_new(void)
 	pg->cfgdir = phyos_config_dir();
 	pg->wall_link = wallpaper_link_path();
 	pg->rofi_link = rofi_colors_link_path();
+	pg->pm_path = pmconf_default_path();
 
 	pg->root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	g_object_set_data_full(G_OBJECT(pg->root), "ps-page", pg, page_free);
@@ -805,7 +956,36 @@ page_appearance_new(void)
 	g_signal_connect(pg->rofi_row, "notify::selected", G_CALLBACK(on_rofi), pg);
 	ADD(rofi, pg->rofi_row);
 
-	power = group_new("Power menu", "Saved in phyos.conf, used the next time the menu opens");
+	power = group_new("Power menu", "Used the next time the menu opens");
+	pg->engine_row = adw_combo_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->engine_row), "Menu");
+	{
+		g_autoptr(GtkStringList) engines = gtk_string_list_new(
+			(const char *const[]){ "phyOS", "Rofi", NULL });
+
+		adw_combo_row_set_model(ADW_COMBO_ROW(pg->engine_row), G_LIST_MODEL(engines));
+	}
+	g_signal_connect(pg->engine_row, "notify::selected", G_CALLBACK(on_engine), pg);
+
+	pg->look_row = adw_combo_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->look_row), "Look");
+	{
+		g_autoptr(GtkStringList) looks = gtk_string_list_new(
+			(const char *const[]){ "Full screen", "Small box", NULL });
+
+		adw_combo_row_set_model(ADW_COMBO_ROW(pg->look_row), G_LIST_MODEL(looks));
+	}
+	g_signal_connect(pg->look_row, "notify::selected", G_CALLBACK(on_look), pg);
+	pg->sleep_row = adw_switch_row_new();
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->sleep_row), "Sleep tile");
+	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->sleep_row), "Suspend to RAM");
+	g_signal_connect(pg->sleep_row, "notify::active", G_CALLBACK(on_sleep), pg);
+	pg->countdown_row = adw_spin_row_new_with_range(0, 60, 1);
+	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->countdown_row), "Countdown");
+	adw_action_row_set_subtitle(ADW_ACTION_ROW(pg->countdown_row),
+				    "Seconds until the confirmation goes ahead by itself, 0 waits");
+	g_signal_connect(pg->countdown_row, "notify::value", G_CALLBACK(on_countdown), pg);
+
 	pg->type_row = adw_combo_row_new();
 	adw_preferences_row_set_title(ADW_PREFERENCES_ROW(pg->type_row), "Layout");
 	g_signal_connect(pg->type_row, "notify::selected", G_CALLBACK(on_type), pg);
@@ -823,9 +1003,13 @@ page_appearance_new(void)
 				  gtk_image_new_from_icon_name("go-next-symbolic"));
 	gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), TRUE);
 	g_signal_connect(row, "activated", G_CALLBACK(on_try_menu), pg);
+	ADD(power, pg->engine_row);
 	ADD(power, pg->type_row);
 	ADD(power, pg->style_row);
+	ADD(power, pg->look_row);
+	ADD(power, pg->sleep_row);
 	ADD(power, pg->confirm_row);
+	ADD(power, pg->countdown_row);
 	ADD(power, row);
 
 	adw_preferences_page_add(ADW_PREFERENCES_PAGE(prefs), ADW_PREFERENCES_GROUP(preview_group));
