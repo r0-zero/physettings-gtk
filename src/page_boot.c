@@ -1,10 +1,11 @@
 /*
- * page_boot — everything that shows before the desktop, in two tabs: Splash, the plymouth
- * theme shown while phyOS boots and asks for the disk password (page_plymouth), and Boot
- * menu, the GRUB theme shown before that (page_grub). Each tab keeps its own Apply bar, as
- * each change runs its own root command.
+ * page_boot — everything that shows before the desktop, in three tabs: Splash, the plymouth
+ * theme shown while phyOS boots and asks for the disk password (page_plymouth), Boot menu,
+ * the GRUB theme shown before that (page_grub), and Login screen, the SDDM theme shown after
+ * the splash (page_sddm). Each tab keeps its own Apply bar, as each change runs its own root
+ * command.
  *
- * PHYSETTINGS_BOOT_TAB=menu opens the page on the Boot menu tab, for screenshots and tests.
+ * PHYSETTINGS_BOOT_TAB=menu or =login opens the page on that tab, for screenshots and tests.
  */
 #include "page_boot.h"
 
@@ -12,6 +13,7 @@
 
 #include "page_grub.h"
 #include "page_plymouth.h"
+#include "page_sddm.h"
 
 GtkWidget *
 page_boot_new(void)
@@ -25,6 +27,8 @@ page_boot_new(void)
 					    "ps-plymouth-symbolic");
 	adw_view_stack_add_titled_with_icon(stack, page_grub_new(), "menu", "Boot menu",
 					    "ps-grub-symbolic");
+	adw_view_stack_add_titled_with_icon(stack, page_sddm_new(), "login", "Login screen",
+					    "ps-sddm-symbolic");
 	gtk_widget_set_vexpand(GTK_WIDGET(stack), TRUE);
 	if (tab && *tab)
 		adw_view_stack_set_visible_child_name(stack, tab);
