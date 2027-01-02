@@ -9,6 +9,7 @@
 	<gresource prefix="/org/phyos/settings/icons/scalable/actions">
 		<file alias="ps-bar-symbolic.svg">icons/ps-bar-symbolic.svg</file>
 		<file alias="ps-keys-symbolic.svg">icons/ps-keys-symbolic.svg</file>
+		<file alias="ps-rules-symbolic.svg">icons/ps-rules-symbolic.svg</file>
 		<file alias="ps-picom-symbolic.svg">icons/ps-picom-symbolic.svg</file>
 		<file alias="ps-fonts-symbolic.svg">icons/ps-fonts-symbolic.svg</file>
 		<file alias="ps-appearance-symbolic.svg">icons/ps-appearance-symbolic.svg</file>

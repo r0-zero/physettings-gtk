@@ -18,6 +18,7 @@
 #include "page_fonts.h"
 #include "page_keys.h"
 #include "page_picom.h"
+#include "page_rules.h"
 #include "page_boot.h"
 
 #define TRANSITION_MS 220
@@ -32,6 +33,7 @@ struct page_def {
 static const struct page_def pages[] = {
 	{ "bar", "Status bar", "ps-bar-symbolic", page_bar_new },
 	{ "keys", "Shortcuts", "ps-keys-symbolic", page_keys_new },
+	{ "rules", "Window rules", "ps-rules-symbolic", page_rules_new },
 	{ "picom", "Compositor", "ps-picom-symbolic", page_picom_new },
 	{ "appearance", "Appearance", "ps-appearance-symbolic", page_appearance_new },
 	{ "fonts", "Fonts", "ps-fonts-symbolic", page_fonts_new },

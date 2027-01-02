@@ -17,33 +17,10 @@
 #include <string.h>
 
 #include "keys.h"
+#include "pdwm_build.h"
 #include "window.h"
 
-#define SYS_DIR "/etc/xdg/pdwm"
 #define TITLE_MAX_CHARS 56
-
-/* builds libdwm-conf.so in $2 from the files in $1, like pdwmc -b does in place.
- * pdwmc copies dwm.h and dwm-conf.c from /etc/xdg/pdwm on every run, so those come
- * from there first; the user's appearance, buttons, rules and colors come from $1. */
-static const char build_script[] =
-	"set -e\n"
-	"dir=$1 tmp=$2 sys=" SYS_DIR "\n"
-	"for f in dwm.h dwm-conf.c colors.h appearance buttons rules; do\n"
-	"	case $f in dwm.h|dwm-conf.c) order=\"$sys $dir\" ;; *) order=\"$dir $sys\" ;; esac\n"
-	"	found=\n"
-	"	for d in $order; do\n"
-	"		if [ -f \"$d/$f\" ]; then cp \"$d/$f\" \"$tmp/$f\"; found=1; break; fi\n"
-	"	done\n"
-	"	[ -n \"$found\" ] || { echo \"$f is in neither $dir nor $sys\" >&2; exit 2; }\n"
-	"done\n"
-	"cd \"$tmp\"\n"
-	"cc -c dwm-conf.c -fPIC -o dwm-conf.o\n"
-	"cc -shared dwm-conf.o -o libdwm-conf.so\n";
-
-/* files the build leaves in the temporary folder; the last four are installed */
-static const char *const tmp_files[] = { "keys", "colors.h", "appearance", "buttons", "rules",
-					 "dwm.h", "dwm-conf.c", "dwm-conf.o", "libdwm-conf.so" };
-#define FIRST_INSTALLED 5
 
 enum { KIND_COMMAND, KIND_TERMINAL, KIND_FUNCTION };
 
@@ -1148,135 +1125,10 @@ watch(struct page *pg)
 
 /* --- applying ---------------------------------------------------------------------- */
 
-struct build {
-	struct page *pg;
-	char *tmp;
-};
-
 static void
-build_free(struct build *b)
-{
-	size_t i;
-
-	for (i = 0; i < G_N_ELEMENTS(tmp_files); i++) {
-		g_autofree char *p = g_build_filename(b->tmp, tmp_files[i], NULL);
-
-		g_unlink(p);
-	}
-	g_rmdir(b->tmp);
-	g_free(b->tmp);
-	g_free(b);
-}
-
-static void
-show_build_error(struct page *pg, const char *output)
-{
-	AdwDialog *d = adw_alert_dialog_new("pdwm's settings didn't build",
-					    "Nothing was saved and pdwm keeps its current "
-					    "shortcuts. The compiler said:");
-	GtkWidget *scroll = gtk_scrolled_window_new(), *label = gtk_label_new(output);
-
-	/* selectable for copying, but not focusable, so it does not open fully selected */
-	gtk_label_set_selectable(GTK_LABEL(label), TRUE);
-	gtk_widget_set_focusable(label, FALSE);
-	gtk_label_set_xalign(GTK_LABEL(label), 0);
-	gtk_label_set_yalign(GTK_LABEL(label), 0);
-	gtk_widget_add_css_class(label, "monospace");
-	gtk_widget_add_css_class(label, "build-output");
-	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC,
-				       GTK_POLICY_AUTOMATIC);
-	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), label);
-	gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(scroll), 160);
-	gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scroll), 320);
-	gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll), TRUE);
-	adw_alert_dialog_set_extra_child(ADW_ALERT_DIALOG(d), scroll);
-	adw_alert_dialog_add_response(ADW_ALERT_DIALOG(d), "close", "_Close");
-	adw_dialog_set_content_width(d, 640);
-	adw_dialog_present(d, pg->root);
-}
-
-/* copies src over dst through a temporary file, so pdwm never sees half a library */
-static gboolean
-install_file(const char *src, const char *dst, GError **err)
-{
-	g_autofree char *tmp = g_strdup_printf("%s.physettings-tmp", dst);
-	g_autoptr(GFile) fs = g_file_new_for_path(src), ft = g_file_new_for_path(tmp);
-
-	if (!g_file_copy(fs, ft, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, err))
-		return FALSE;
-	if (g_rename(tmp, dst) != 0) {
-		int e = errno;
-
-		g_unlink(tmp);
-		g_set_error(err, G_IO_ERROR, g_io_error_from_errno(e), "%s: %s", dst,
-			    g_strerror(e));
-		return FALSE;
-	}
-	return TRUE;
-}
-
-static void
-on_pdwmc_done(GObject *src, GAsyncResult *res, gpointer data)
-{
-	GtkWidget *root = data;
-
-	if (!g_subprocess_wait_check_finish(G_SUBPROCESS(src), res, NULL))
-		ps_toast(root, "pdwm has the new shortcuts, but pdwmc couldn't read them. Its own "
-			       "editor shows the old ones until pdwmc -w works");
-	g_object_unref(root);
-}
-
-/* pdwmc's editors work on a copy in ~/.cache/phyos/pdwm; pdwmc -w refreshes it from the
- * keys file, so a later pdwmc -b does not bring the old shortcuts back */
-static void
-sync_pdwmc(struct page *pg)
-{
-	g_autofree char *bin = g_find_program_in_path("pdwmc");
-	g_autoptr(GSubprocess) p = NULL;
-
-	if (!bin)
-		return;
-	p = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
-			     NULL, bin, "-w", NULL);
-	if (p)
-		g_subprocess_wait_check_async(p, NULL, on_pdwmc_done, g_object_ref(pg->root));
-}
-
-/* what pOS-powermenu restart does: pdwm re-runs itself on SIGHUP and loads the library
- * again; windows stay open */
-static void
-restart_pdwm(struct page *pg)
-{
-	g_autofree char *menu = g_find_program_in_path("pOS-powermenu");
-	g_autoptr(GError) err = NULL;
-	const char *menu_argv[] = { "pOS-powermenu", "restart", NULL };
-	const char *hup_argv[] = { "pkill", "-HUP", "-x", "pdwm", NULL };
-	gint status = 0;
-
-	if (menu) {
-		if (g_spawn_async(NULL, (char **)menu_argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL,
-				  NULL, &err)) {
-			ps_toast(pg->root, "Shortcuts saved, pdwm restarted");
-			return;
-		}
-		g_clear_error(&err);
-	}
-	if (g_spawn_sync(NULL, (char **)hup_argv, NULL,
-			 G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL |
-				 G_SPAWN_STDERR_TO_DEV_NULL,
-			 NULL, NULL, NULL, NULL, &status, NULL) &&
-	    g_spawn_check_wait_status(status, NULL))
-		ps_toast(pg->root, "Shortcuts saved, pdwm restarted");
-	else
-		ps_toast(pg->root, "Shortcuts saved. pdwm isn't running, it loads them when it "
-				   "starts");
-}
-
-static void
-finish_apply(struct page *pg, struct build *b)
+finish_apply(struct page *pg, struct pdwm_build *b)
 {
 	g_autoptr(GError) err = NULL;
-	size_t i;
 
 	pg->saved_at = g_get_monotonic_time();
 	if (keys_save_to(&pg->keys, pg->path) != 0) {
@@ -1286,49 +1138,31 @@ finish_apply(struct page *pg, struct build *b)
 		ps_toast(pg->root, msg);
 		return;
 	}
-	for (i = FIRST_INSTALLED; i < G_N_ELEMENTS(tmp_files); i++) {
-		g_autofree char *src = g_build_filename(b->tmp, tmp_files[i], NULL);
-		g_autofree char *dst = g_build_filename(pg->dir, tmp_files[i], NULL);
+	if (!pdwm_build_install(b, pg->dir, &err)) {
+		g_autofree char *msg = g_strdup_printf(
+			"Keys saved, but the new library wasn't put in place: %s. "
+			"pdwmc -b builds it",
+			err->message);
 
-		if (!install_file(src, dst, &err)) {
-			g_autofree char *msg = g_strdup_printf(
-				"Keys saved, but the new library wasn't put in place: %s. "
-				"pdwmc -b builds it",
-				err->message);
-
-			ps_toast(pg->root, msg);
-			return;
-		}
+		ps_toast(pg->root, msg);
+		return;
 	}
 	pg->changed = FALSE;
-	sync_pdwmc(pg);
-	restart_pdwm(pg);
+	pdwm_sync_pdwmc(pg->root, "shortcuts");
+	pdwm_restart(pg->root, "Shortcuts saved");
 }
 
 static void
-on_build_done(GObject *src, GAsyncResult *res, gpointer data)
+on_build_done(struct pdwm_build *b, gboolean ok, const char *output, gpointer data)
 {
-	struct build *b = data;
-	struct page *pg = b->pg;
-	g_autofree char *out = NULL;
-	g_autoptr(GError) err = NULL;
-	gboolean ok;
+	struct page *pg = data;
 
-	ok = g_subprocess_communicate_utf8_finish(G_SUBPROCESS(src), res, &out, NULL, &err);
-	if (g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
-		build_free(b);
-		return; /* the page is gone */
-	}
 	pg->busy = FALSE;
-	if (!ok) {
-		show_build_error(pg, err->message);
-	} else if (!g_subprocess_get_successful(G_SUBPROCESS(src))) {
-		g_strstrip(out);
-		show_build_error(pg, *out ? out : "(no output)");
-	} else {
+	if (!ok)
+		pdwm_show_build_error(pg->root, "shortcuts", output);
+	else
 		finish_apply(pg, b);
-	}
-	build_free(b);
+	pdwm_build_free(b);
 	update_apply(pg);
 	refresh_rows(pg);
 }
@@ -1337,43 +1171,18 @@ static void
 on_apply(GtkButton *btn, gpointer data)
 {
 	struct page *pg = data;
-	struct build *b;
 	g_autoptr(GError) err = NULL;
-	g_autoptr(GSubprocess) p = NULL;
-	g_autofree char *text = NULL, *kp = NULL, *cc = g_find_program_in_path("cc");
+	g_autofree char *text = NULL;
 
 	if (pg->busy || not_ready(pg))
 		return;
-	if (!cc) {
-		ps_toast(pg->root, "There is no C compiler (cc), which pdwm needs to build its "
-				   "settings");
-		return;
-	}
-	b = g_new0(struct build, 1);
-	b->pg = pg;
-	b->tmp = g_dir_make_tmp("physettings-keys-XXXXXX", &err);
-	if (!b->tmp) {
-		ps_toast(pg->root, err->message);
-		g_free(b);
-		return;
-	}
 	text = keys_format(&pg->keys);
-	kp = g_build_filename(b->tmp, "keys", NULL);
-	if (!g_file_set_contents(kp, text, -1, &err)) {
+	if (!pdwm_build_start(pg->dir, "keys", text, pg->cancel, on_build_done, pg, &err)) {
 		ps_toast(pg->root, err->message);
-		build_free(b);
-		return;
-	}
-	p = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE, &err,
-			     "/bin/sh", "-c", build_script, "sh", pg->dir, b->tmp, NULL);
-	if (!p) {
-		ps_toast(pg->root, err->message);
-		build_free(b);
 		return;
 	}
 	pg->busy = TRUE;
 	update_apply(pg);
-	g_subprocess_communicate_utf8_async(p, NULL, pg->cancel, on_build_done, b);
 }
 
 static void

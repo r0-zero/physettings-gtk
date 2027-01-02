@@ -32,6 +32,20 @@ The Go and GTK3 version that used to live here is in the history of `master`.
   library in place and restart pdwm (`pOS-powermenu restart`, open windows stay). If the build
   fails, the compiler's message is shown and nothing changes. Then `pdwmc -w` runs, so pdwmc and
   its Qt window show the same keys.
+- **Window rules** edits the rules pdwm applies to a window when it opens, the same `rules` file
+  pdwmc works on. Each rule says which windows it is for (the class, the instance, and text the
+  title contains; pdwm matches each as a substring, and a field left empty matches any window),
+  then what happens to them: the tag and monitor they open on, floating, centered, half the
+  screen, and swallowing (a terminal that gives its place to the program it starts, or a window
+  that is never swallowed). **Pick a window** runs `xprop` and adds a rule for the class of the
+  window you click. Rules can be added, removed and moved; when two rules fit a window the
+  lower one wins, and two rules for the same windows are pointed out. A rule with nothing to
+  match would apply to every window, so Apply waits until it has one. A field written as C
+  (say `TERMCLASS`) or tags the list can't show (`SPTAG(0)`) are kept as written. With no
+  rules file of your own yet, the page starts from the ones phyOS ships in `/etc/xdg/pdwm`.
+  **Apply** builds and restarts pdwm as on the Shortcuts page; the rules apply to windows
+  opened after that. The rules built into pdwm (the terminal, the scratchpad, ardai-popup
+  and so on) are listed at the bottom; they come first, so a rule here wins over them.
 - **Compositor** edits picom: backend, vsync, window animations (open, close, next and
   previous tag, and their speed), fading and shadows. It replaces the old Animations tab. Only
   those settings are changed in `picom.conf`, in place, so comments, rules and everything else
@@ -125,6 +139,8 @@ turns red when it is not running.
 | `~/.config/phyos/pdwm/keys` | pdwm's key bindings, rewritten on Apply (comments are kept) |
 | `~/.config/phyos/pdwm/keys.bak` | the keys as they were before the last Apply |
 | `~/.config/phyos/pdwm/libdwm-conf.so` | rebuilt on Apply, with `dwm-conf.o`, `dwm-conf.c` and `dwm.h` from `/etc/xdg/pdwm` as pdwmc does |
+| `~/.config/phyos/pdwm/rules` | pdwm's window rules, rewritten on Apply (comments are kept; `/etc/xdg/pdwm/rules` is read when it is missing) |
+| `~/.config/phyos/pdwm/rules.bak` | the rules as they were before the last Apply |
 | `~/.config/picom/picom.conf` | picom's config, only the Compositor page's settings changed (`~/.config/picom.conf` when only that exists) |
 | `~/.config/picom/picom.conf.bak` | picom.conf as it was before the last Apply |
 | `~/.local/share/bg` | the wallpaper link; `pOS-setbg` changes it (`$XDG_DATA_HOME/bg` when set) |
@@ -161,7 +177,7 @@ make test          # GTK-free tests for the bar files, the keys file, picom.conf
                    # lines and jobs.conf, ardaid's replies, the fonts file, settings.ini and
                    # pdwmbar's font block
 ./physettings-gtk
-./physettings-gtk --page keys   # open straight on a page: bar, keys, picom, appearance,
+./physettings-gtk --page keys   # open straight on a page: bar, keys, rules, picom, appearance,
                                 # fonts, plymouth, ardai, automation or about
 make install       # PREFIX=/usr by default
 ```
@@ -179,8 +195,11 @@ C11, K&R, tabs, 100 columns.
 | `src/window.c` | sidebar, page stack, page animations, header with the ardai button |
 | `src/page_bar.c` | status bar page |
 | `src/bar.c` | reads and writes the dwmblocks files, no GTK |
-| `src/page_keys.c` | shortcuts page and the Apply build |
+| `src/page_keys.c` | shortcuts page and its Apply |
 | `src/keys.c` | reads and writes pdwm's keys file, no GTK |
+| `src/page_rules.c` | window rules page and its Pick a window |
+| `src/rules.c` | reads and writes pdwm's rules file, tags and xprop's output, no GTK |
+| `src/pdwm_build.c` | builds libdwm-conf.so in a temporary folder and restarts pdwm, for both pdwm pages |
 | `src/page_picom.c` | compositor page |
 | `src/picom.c` | finds and edits settings in picom.conf in place, no GTK |
 | `src/page_appearance.c` | appearance page: wallpaper thumbnails, rofi colors, power menu |

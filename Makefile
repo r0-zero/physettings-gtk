@@ -14,6 +14,7 @@ OBJ = build/main.o build/window.o build/page_bar.o build/page_keys.o build/page_
       build/page_about.o build/page_boot.o build/page_grub.o \
       build/ardai.o build/bar.o build/keys.o build/picom.o build/appearance.o build/fonts.o build/fontlist.o build/barfont.o build/plymouth.o build/grub.o \
       build/ardai_status.o build/ardai_watch.o build/ardai_jobs.o build/conffile.o build/powermenu_conf.o \
+      build/pdwm_build.o build/rules.o build/page_rules.o \
       build/resources.o
 RES_XML = data/physettings-gtk.gresource.xml
 RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependencies $(RES_XML))
@@ -22,6 +23,7 @@ RES_DEPS = $(shell glib-compile-resources --sourcedir=data --generate-dependenci
 TESTS = tests/bin/test_bar tests/bin/test_keys tests/bin/test_picom tests/bin/test_appearance \
 	tests/bin/test_plymouth tests/bin/test_grub tests/bin/test_ardai_status tests/bin/test_ardai_watch \
 	tests/bin/test_ardai_jobs tests/bin/test_fonts tests/bin/test_barfont tests/bin/test_powermenu_conf
+TESTS += tests/bin/test_rules
 
 all: $(BIN)
 
@@ -94,6 +96,10 @@ tests/bin/test_powermenu_conf: tests/test_powermenu_conf.c src/powermenu_conf.c 
 	@mkdir -p tests/bin
 	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_powermenu_conf.c src/powermenu_conf.c \
 		src/conffile.c
+
+tests/bin/test_rules: tests/test_rules.c src/rules.c src/rules.h src/conffile.c src/conffile.h
+	@mkdir -p tests/bin
+	$(CC) $(CFLAGS) $(XCFLAGS) -Isrc -o $@ tests/test_rules.c src/rules.c src/conffile.c
 
 test: $(TESTS)
 	@for t in $(TESTS); do ./$$t || exit 1; done
